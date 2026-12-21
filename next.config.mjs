@@ -16,6 +16,11 @@ const nextConfig = {
   // past the free-tier limit (each deployment pays this cost ~120 times
   // over, then multiplies again across every retained deployment).
   serverExternalPackages: ["@prisma/client", "@prisma/engines", "@prisma/adapter-pg", "pg"],
+  // The in-app User Guide (app/(dashboard)/user-guide) reads this file at
+  // runtime; make sure it ships with that route's function.
+  outputFileTracingIncludes: {
+    "/user-guide": ["./docs/USER-GUIDE.md"],
+  },
   // Customer Exchange moved from /billing/old-gold to Purchases → From
   // Customers; keep old links and bookmarks (and a still-open tab's old
   // sidebar link) working. Not permanent, so browsers don't cache it.

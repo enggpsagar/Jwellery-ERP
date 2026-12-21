@@ -2,15 +2,14 @@ import { expect, test, type Page } from "@playwright/test"
 import { db, demoStoreId } from "./helpers"
 
 /**
- * Phone-width layout check (390 px, iPhone 12–15 size). On each page,
+ * Layout check at phone width (390 px, iPhone 12–15 size) and on a
+ * 1920 × 1080 desktop screen. On each page,
  * nothing may stick out past the right edge of the screen unless it sits
  * inside a sideways-scrolling box (wide tables and the invoice line-item
  * grid scroll on purpose), and every visible table must be in such a box
  * or fit. Catches a table wrapper with overflow-hidden (columns silently
  * cut off) and a row of buttons or tabs that can't wrap.
  */
-test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
-
 const PAGES = [
   "/dashboard",
   "/billing",
@@ -34,6 +33,12 @@ const PAGES = [
   "/reports",
   "/users",
   "/settings",
+  "/user-guide",
+]
+
+const SCREENS = [
+  { name: "a phone screen (390 px)", use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
+  { name: "a 1920 × 1080 screen", use: { viewport: { width: 1920, height: 1080 } } },
 ]
 
 async function layoutProblems(page: Page): Promise<string[]> {
@@ -78,27 +83,33 @@ async function layoutProblems(page: Page): Promise<string[]> {
   })
 }
 
-test("main pages fit a phone screen", async ({ page }) => {
-  test.setTimeout(180_000)
-  const storeId = await demoStoreId()
-  const first = async (model: { findFirst: (args: object) => Promise<{ id: string } | null> }) =>
-    (await model.findFirst({ where: { storeId }, select: { id: true } }))?.id
-  const details = [
-    ["/billing", await first(db().invoice)],
-    ["/inventory/stock", await first(db().inventoryStock)],
-    ["/quotations", await first(db().quotation)],
-    ["/billing/kacha", await first(db().kachaInvoice)],
-    ["/billing/credit-notes", await first(db().creditNote)],
-    ["/purchases", await first(db().purchase)],
-  ]
-    .filter(([, id]) => id)
-    .map(([base, id]) => `${base}/${id}`)
+for (const screen of SCREENS) {
+  test.describe(screen.name, () => {
+    test.use(screen.use)
 
-  const failures: string[] = []
-  for (const path of [...PAGES, ...details]) {
-    await page.goto(path)
-    await page.waitForLoadState("networkidle")
-    for (const problem of await layoutProblems(page)) failures.push(`${path}: ${problem}`)
-  }
-  expect(failures).toEqual([])
-})
+    test(`main pages fit ${screen.name}`, async ({ page }) => {
+      test.setTimeout(180_000)
+      const storeId = await demoStoreId()
+      const first = async (model: { findFirst: (args: object) => Promise<{ id: string } | null> }) =>
+        (await model.findFirst({ where: { storeId }, select: { id: true } }))?.id
+      const details = [
+        ["/billing", await first(db().invoice)],
+        ["/inventory/stock", await first(db().inventoryStock)],
+        ["/quotations", await first(db().quotation)],
+        ["/billing/kacha", await first(db().kachaInvoice)],
+        ["/billing/credit-notes", await first(db().creditNote)],
+        ["/purchases", await first(db().purchase)],
+      ]
+        .filter(([, id]) => id)
+        .map(([base, id]) => `${base}/${id}`)
+
+      const failures: string[] = []
+      for (const path of [...PAGES, ...details]) {
+        await page.goto(path)
+        await page.waitForLoadState("networkidle")
+        for (const problem of await layoutProblems(page)) failures.push(`${path}: ${problem}`)
+      }
+      expect(failures).toEqual([])
+    })
+  })
+}

@@ -668,3 +668,10 @@ A 390 px / 768 px audit of every page found item and report tables cut off with 
 - **Every `<table>` wrapper is `overflow-x-auto`, never `overflow-hidden`.** A row of buttons or tabs either wraps (`flex-wrap`) or, when it scrolls sideways on purpose, has `min-w-0` so it can actually shrink. A `grid` with only `lg:grid-cols-…` gets `grid-cols-1` as its base.
 - The invoice / purchase line-item grid scrolls sideways on purpose (`min-w-[960px]` in an `overflow-x-auto` box). `document.scrollWidth` reports 480 there, but the page itself doesn't move. When you audit, check elements past the screen edge outside a scrolling box, not the page width.
 - e2e: `mobile-layout.spec.ts` runs that check on the main pages at 390 px. Add a new page to its list.
+
+## Added 2026-12-21: User Guide inside the app
+
+- `/user-guide` (`app/(dashboard)/user-guide/page.tsx`) renders `docs/USER-GUIDE.md` — the file stays the one source; edit it and the page follows on the next deploy. `outputFileTracingIncludes` in `next.config.mjs` ships the file with that route (it's read at runtime).
+- Rendered by `lib/markdown-lite.tsx` (no Markdown dependency): headings with anchors, paragraphs, lists (one nesting level), tables, block quotes, rules, inline bold / italic / code / links, as React elements — no raw HTML. If the guide starts using other Markdown, add it there.
+- Account menu → **User Guide** for every role except KARIGAR (middleware already keeps artisans to My Jobs / Profile / Contact & FAQ). The account menu trigger now has `aria-label="Account menu"`.
+- e2e: `user-guide.spec.ts`; `mobile-layout.spec.ts` now also runs at 1920 × 1080.

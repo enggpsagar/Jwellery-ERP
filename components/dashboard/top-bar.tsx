@@ -181,7 +181,7 @@ export function TopBar({
         <Separator orientation="vertical" className="mx-1 h-6" />
 
         <DropdownMenu>
-          <DropdownMenuTrigger className="inline-flex h-10 cursor-pointer items-center gap-2.5 rounded-full px-1.5 pr-2.5 transition-colors hover:bg-accent">
+          <DropdownMenuTrigger aria-label="Account menu" className="inline-flex h-10 cursor-pointer items-center gap-2.5 rounded-full px-1.5 pr-2.5 transition-colors hover:bg-accent">
             <Avatar
               className="h-7 w-7 ring-1 ring-inset"
               // Ringed in the person's own hue, so the avatar reads as a
@@ -252,6 +252,14 @@ export function TopBar({
               {canAccessSettings ? (
                 <DropdownMenuItem asChild>
                   <Link href="/brand-guide">Branding</Link>
+                </DropdownMenuItem>
+              ) : null}
+
+              {/* Artisans only reach My Jobs, Profile and Contact & FAQ
+                  (middleware), so the guide isn't offered to them. */}
+              {session?.user?.role !== "KARIGAR" ? (
+                <DropdownMenuItem asChild>
+                  <Link href="/user-guide">User Guide</Link>
                 </DropdownMenuItem>
               ) : null}
 

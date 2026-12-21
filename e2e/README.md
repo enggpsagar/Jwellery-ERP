@@ -51,6 +51,7 @@ No real secrets are used, and nothing talks to the shared Neon database —
 | `stock-pick-multi-part.spec.ts` | Picking a gold + silver + diamond (12 pcs) + ruby piece on Invoice / Estimate / Quotation opens every metal and stone with rates and pcs, and the invoice saves all four rows |
 | `stone-piece-details.spec.ts` | Hand-typed stone pcs / clarity / certificate saved on an Estimate, kept on conversion to Invoice and printed; Add Stock of a multi-part Product writes its rows |
 | `stone-details-edits.spec.ts` | Invoice quick edit of stone pcs / clarity / certificate (single and multi-part) without re-pricing; Purchase / Exchange clarity suggestions; editing an Add Stock piece re-splits its rows |
+| `stock-code-counter.spec.ts` | A deleted piece's stock code isn't given to the next piece (and its ledger row isn't picked up); two Add Stock forms opened together both save with different codes |
 | `weight-settings.spec.ts` | Settings › Weights: each option's effect on Add Stock and invoice lines, wastage default copied and editable, rounding, confirmation counts, recalculation changes fine but not issued invoices' net/amount, and another store stays untouched |
 | `icon-tooltips.spec.ts` | Hovering row / settings / sidebar / dialog icons shows their tooltip; a crawl of 8 main pages fails on any unlabelled icon-only control |
 | `search-focus.spec.ts` | Header search, stock picker and the list search on Products / Stock / Parties / Artisans / Invoices keep the cursor while typing and through the reload |

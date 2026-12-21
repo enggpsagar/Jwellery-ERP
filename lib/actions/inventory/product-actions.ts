@@ -28,6 +28,7 @@ import {
 import { logger } from "@/lib/logger";
 import { namesAsCandidates, suggestFrom } from "@/lib/import-suggest";
 import { parseDateRangeBoundary } from "@/lib/date-range";
+import { allocateStockCode, allocateStockCodes } from "@/lib/inventory/stock-code";
 
 function parseNullableString(value: FormDataEntryValue | null) {
   const parsed = String(value || "").trim();
@@ -1601,20 +1602,6 @@ export async function createProduct(
       }
       const resolvedLocationId = locationResolution.locationId;
 
-      // Same max-based derivation as the product code above: a COUNT
-      // regresses after a delete onto a code that already exists, and a
-      // retry would recount to the identical value and collide again.
-      const existingCodes = await prisma.inventoryStock.findMany({
-        where: { storeId, stockCode: { startsWith: "STK-" } },
-        select: { stockCode: true },
-      });
-
-      const highest = existingCodes.reduce((max, row) => {
-        const match = /^STK-(?:\d{4}-)?(\d+)$/.exec(row.stockCode);
-        return match ? Math.max(max, Number(match[1])) : max;
-      }, 0);
-
-      const year = new Date().getFullYear();
 
       // The product row is already committed by this point, so a failure
       // here must not be reported as "product creation failed" — that would
@@ -1627,7 +1614,8 @@ export async function createProduct(
             data: {
               storeId,
               productId: createdProduct.id,
-              stockCode: `STK-${year}-${String(highest + 1 + attempt).padStart(4, "0")}`,
+              // A fresh number from the store's counter each attempt.
+              stockCode: await allocateStockCode(prisma, storeId),
               quantity: Math.trunc(quantity),
               finish: defaultFinish,
               locationId: resolvedLocationId,
@@ -2988,23 +2976,15 @@ export async function importProductsFromExcel(
     let stockCreatedCount = 0;
 
     if (rowsWantingStock.length) {
-      const existingStockCodes = await prisma.inventoryStock.findMany({
-        where: { storeId, stockCode: { startsWith: "STK-" } },
-        select: { stockCode: true },
-      });
-      let highestStockSeq = existingStockCodes.reduce((max, row) => {
-        const match = /^STK-(?:\d{4}-)?(\d+)$/.exec(row.stockCode);
-        return match ? Math.max(max, Number(match[1])) : max;
-      }, 0);
-      const year = new Date().getFullYear();
+      // One code per row from the store's counter (lib/inventory/stock-code.ts).
+      const newStockCodes = await allocateStockCodes(prisma, storeId, rowsWantingStock.length);
 
       const fineOf = await getFineWeightResolver(storeId);
-      const stockToCreate: Prisma.InventoryStockCreateManyInput[] = rowsWantingStock.map((row) => {
-        highestStockSeq += 1;
+      const stockToCreate: Prisma.InventoryStockCreateManyInput[] = rowsWantingStock.map((row, index) => {
         return {
           storeId,
           productId: productIdByCode.get(row.productCode)!,
-          stockCode: `STK-${year}-${String(highestStockSeq).padStart(4, "0")}`,
+          stockCode: newStockCodes[index],
           quantity: row.stockQuantity!,
           finish: row.defaultFinish,
           locationId: row.stockLocationId,

@@ -95,6 +95,7 @@ model Store {
   metalRates           MetalRate[]
   sellingRateEntries   SellingRateEntry[]
   businessSettings     BusinessSettings?
+  stockCodeCounter     StockCodeCounter?
   reportSettings       ReportSettings?
   branding             StoreBranding?
   inviteTokens         InviteToken[]
@@ -2180,6 +2181,18 @@ model MetalRate {
 
   @@index([createdAt])
   @@index([storeId])
+}
+
+/// The last STK-{year}-{NNNN} number handed out in a store. Only moves
+/// forward, so a deleted piece's number is never given to a new one (its
+/// "Stock added — STK-…" ledger rows would otherwise read as the new piece's).
+/// Always allocated through lib/inventory/stock-code.ts, which also floors it
+/// at the highest STK number already on a stock row (imported / typed codes).
+model StockCodeCounter {
+  storeId    String   @id
+  store      Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  lastNumber Int      @default(0)
+  updatedAt  DateTime @updatedAt
 }
 
 model BusinessSettings {

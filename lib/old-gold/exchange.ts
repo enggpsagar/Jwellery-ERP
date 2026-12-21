@@ -34,6 +34,7 @@ import {
 import { prisma } from "@/lib/prisma";
 import { getFineWeightResolver } from "@/lib/fine-weight";
 import { GRAMS_PER_CARAT } from "@/lib/purity";
+import { allocateStockCode } from "@/lib/inventory/stock-code";
 import { oldGoldLineValue, round2 } from "@/lib/old-gold/value";
 import { getPieceResolver, pieceComponentCreates, type ResolvedPiece } from "@/lib/piece-components.server";
 import type { PieceComponentPayload } from "@/lib/piece-components";
@@ -287,18 +288,6 @@ async function nextExchangeNumber(tx: Prisma.TransactionClient, storeId: string)
   return `EX-${year}-${String(highest + 1).padStart(4, "0")}`;
 }
 
-/** Same STK-{year}-{0001} numbering as getNextStockCode / manual-line stock. */
-async function nextStockCode(tx: Prisma.TransactionClient, storeId: string) {
-  const existing = await tx.inventoryStock.findMany({
-    where: { storeId, stockCode: { startsWith: "STK-" } },
-    select: { stockCode: true },
-  });
-  const highest = existing.reduce((max, row) => {
-    const match = /^STK-(?:\d{4}-)?(\d+)$/.exec(row.stockCode);
-    return match ? Math.max(max, Number(match[1])) : max;
-  }, 0);
-  return `STK-${new Date().getFullYear()}-${String(highest + 1).padStart(4, "0")}`;
-}
 
 /** One reusable "Bought from customer — Gold 22K" catalog product per
  *  metal (or stone) + purity. */
@@ -367,7 +356,7 @@ export async function recordOldGoldExchange(
       data: {
         storeId,
         productId,
-        stockCode: await nextStockCode(tx, storeId),
+        stockCode: await allocateStockCode(tx, storeId),
         metalTypeId: line.metalTypeId,
         purity: line.purity ?? undefined,
         purityLabel: line.purityLabel ?? undefined,

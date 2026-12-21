@@ -57,6 +57,13 @@ import { logger } from "@/lib/logger";
 import { isProportionalStockSplit, newStockPieceRows, resplitStockPieceRows } from "@/lib/inventory/stock-piece-rows"
 import { stockOptionProductDetailsSelect } from "@/lib/inventory/stock-option-details"
 import {
+  allocateStockCode,
+  allocateStockCodes,
+  highestStockCodeNumber,
+  isSystemStockCode,
+  peekNextStockCode,
+} from "@/lib/inventory/stock-code"
+import {
   existingRecordHint,
   IMPORT_SUGGESTION_MARK,
   namesAsCandidates,
@@ -584,26 +591,13 @@ export async function getInventoryStockFormProducts() {
   }))
 }
 
-/** The next sequential Stock Code for this store — same STK-{year}-{0001}
- * numbering and "highest existing wins" convention already used by the
- * bulk Excel import, so a manually-created entry and an imported one
- * never collide or diverge. Pre-fills the Add Stock form's own Stock
- * Code field (still editable — this is a suggestion, not a lock). */
+/** The Stock Code the next Add Stock will get (lib/inventory/stock-code.ts),
+ * shown on the form. Only a preview: createInventoryStock takes the number
+ * from the store's counter at save time, so two open forms never share one
+ * and a deleted piece's number is never handed out again. */
 export async function getNextStockCode(): Promise<string> {
   const storeId = await requireStoreScope()
-
-  const existingCodes = await prisma.inventoryStock.findMany({
-    where: { storeId, stockCode: { startsWith: "STK-" } },
-    select: { stockCode: true },
-  })
-
-  const highestCode = existingCodes.reduce((max, row) => {
-    const match = /^STK-(?:\d{4}-)?(\d+)$/.exec(row.stockCode)
-    return match ? Math.max(max, Number(match[1])) : max
-  }, 0)
-
-  const year = new Date().getFullYear()
-  return `STK-${year}-${String(highestCode + 1).padStart(4, "0")}`
+  return peekNextStockCode(prisma, storeId)
 }
 
 export async function getInventoryStockById(id: string) {
@@ -691,7 +685,9 @@ export async function createInventoryStock(
 ): Promise<StockFormState> {
   try {
     const productId = String(formData.get("productId") || "").trim()
-    const stockCode = String(formData.get("stockCode") || "").trim()
+    // The form posts the preview from getNextStockCode; a system code (or
+    // none) is replaced by the store's next number at save time below.
+    const postedStockCode = String(formData.get("stockCode") || "").trim()
     const tagNumber = parseNullableString(formData.get("tagNumber"))
 
     // Metal, purity and the making/stone charges are no longer submitted by
@@ -746,10 +742,6 @@ export async function createInventoryStock(
 
     if (!productId) {
       errors.productId = ["Product is required"]
-    }
-
-    if (!stockCode) {
-      errors.stockCode = ["Stock code is required"]
     }
 
     if (quantity < 1) {
@@ -869,6 +861,11 @@ export async function createInventoryStock(
         : product.defaultStoneCharge
     const stoneMetalTypeName = product.hasStoneComponent ? product.defaultStoneMetalTypeName : null
     const stoneTypeNames = product.hasStoneComponent ? product.defaultStoneTypeNames : null
+
+    const stockCode =
+      !postedStockCode || isSystemStockCode(postedStockCode)
+        ? await allocateStockCode(prisma, storeId)
+        : postedStockCode
 
     const existing = await prisma.inventoryStock.findFirst({
       where: { stockCode, storeId },
@@ -1749,19 +1746,12 @@ export async function importInventoryStockFromExcel(
       detail: product.name,
       aliases: [product.name],
     }))
-    let highestCode = existingCodes.reduce((max, row) => {
-      const match = /^STK-(?:\d{4}-)?(\d+)$/.exec(row.stockCode)
-      return match ? Math.max(max, Number(match[1])) : max
-    }, 0)
-    const year = new Date().getFullYear()
-    const nextAutoCode = () => {
-      let code: string
-      do {
-        highestCode += 1
-        code = `STK-${year}-${String(highestCode).padStart(4, "0")}`
-      } while (usedCodes.has(code.toLowerCase()))
-      return code
-    }
+    // Rows with no Stock Code get the store's next numbers — taken from the
+    // counter (lib/inventory/stock-code.ts) only once the whole file is valid,
+    // so a rejected file uses up none. Until then they carry a placeholder.
+    const autoCodePlaceholder = (index: number) => `\u0000AUTO-STOCK-CODE-${index}\u0000`
+    let autoCodeCount = 0
+    const typedSystemCodes: string[] = []
 
     const errors: string[] = []
     const toCreate: Prisma.InventoryStockCreateManyInput[] = []
@@ -1893,8 +1883,11 @@ export async function importInventoryStockFromExcel(
         continue
       }
 
-      const stockCode = typedCode || nextAutoCode()
-      usedCodes.add(stockCode.toLowerCase())
+      const stockCode = typedCode || autoCodePlaceholder(autoCodeCount++)
+      if (typedCode) {
+        usedCodes.add(typedCode.toLowerCase())
+        typedSystemCodes.push(typedCode)
+      }
       const tagNumber = stockImportCell(row, "Tag Number") || null
       const purityLabel = product.storeMetalPurity?.label ?? null
       // Same stone-charge rule as createInventoryStock: a product with a
@@ -2000,6 +1993,17 @@ export async function importInventoryStockFromExcel(
 
     if (!toCreate.length) {
       return { success: false, message: "That file has no rows to import." }
+    }
+
+    if (autoCodeCount > 0) {
+      // Past any STK number typed in this file too, so none collide.
+      const autoCodes = await allocateStockCodes(prisma, storeId, autoCodeCount, {
+        atLeast: highestStockCodeNumber(typedSystemCodes),
+      })
+      const fill = (text: string) =>
+        text.replace(/\u0000AUTO-STOCK-CODE-(\d+)\u0000/g, (_, index: string) => autoCodes[Number(index)])
+      for (const row of toCreate) row.stockCode = fill(row.stockCode)
+      for (const row of ledgerRows) if (row.description) row.description = fill(row.description)
     }
 
     await prisma.$transaction([

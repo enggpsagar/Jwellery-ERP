@@ -53,6 +53,7 @@ import type {
 } from "@/components/shared/data-table-toolbar";
 import { logger } from "@/lib/logger";
 import { parseDateRangeBoundary } from "@/lib/date-range";
+import { allocateStockCodes } from "@/lib/inventory/stock-code";
 
 const PURCHASE_SORT_FIELDS = ["purchaseDate", "purchaseNumber", "totalAmount"] as const;
 
@@ -932,45 +933,12 @@ async function generatePurchaseNumber(storeId: string) {
   return `PUR-${year}-${String(count + 1).padStart(4, "0")}`;
 }
 
-/**
- * Auto-generated stock code for stock rows created by a purchase (the manual
- * stock-entry form has the user type one; here nobody does). `offset` lets a
- * caller mint several sequential codes off a single base number without each
- * call re-reading a number that hasn't been written yet inside the same
- * transaction.
- *
- * Keyed off the HIGHEST existing number for this store/year, not a row
- * count — a count undercounts as soon as any row in the middle of the
- * sequence is gone (deletePurchase removes a purchase's stock rows
- * entirely), so count+1 can recompute a number that's already taken by a
- * row further along. That's exactly what happened in production: codes
- * 0001-0003, 0005, 0006 existed (0004 deleted), so a count of 5 kept
- * reminting the already-used "0006" on every single attempt — not a race,
- * a deterministic collision withStockCodeRetry's regeneration could never
- * get past on its own. Sorting by stockCode string descending matches
- * numeric order here because every number is zero-padded to the same
- * width, same assumption generatePurchaseNumber's own count already made.
- */
-async function generateStockCode(storeId: string, offset = 0) {
-  const year = new Date().getFullYear();
-  const prefix = `STK-${year}-`;
-  const latest = await prisma.inventoryStock.findFirst({
-    where: { storeId, stockCode: { startsWith: prefix } },
-    orderBy: { stockCode: "desc" },
-    select: { stockCode: true },
-  });
-  const latestNumber = latest ? Number(latest.stockCode.slice(prefix.length)) || 0 : 0;
-
-  return `${prefix}${String(latestNumber + 1 + offset).padStart(4, "0")}`;
-}
-
 const STOCK_CODE_RETRY_ATTEMPTS = 3;
 
 /** True for a unique-constraint violation on InventoryStock's own
- * (storeId, stockCode) index — the one failure mode generateStockCode's
- * count-based numbering can produce: two submissions racing (a fast
- * double-click, or a retry landing before an earlier attempt's count has
- * settled) can both compute the same "next" code. */
+ * (storeId, stockCode) index. Codes now come from the store's counter
+ * (lib/inventory/stock-code.ts), which can't hand out the same number twice;
+ * the retry stays as a guard for a code that was typed elsewhere meanwhile. */
 function isStockCodeConflict(error: unknown): boolean {
   return (
     error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -1680,12 +1648,9 @@ export async function createPurchase(
     // attempt (not just once up front), so a collision from a race gets a
     // clean recount instead of failing the purchase outright.
     const purchase = await withStockCodeRetry(async () => {
-    // Mint all stock codes off one base count before any writes happen, so
-    // each sequential offset lands on a distinct number.
-    const stockCodes: string[] = [];
-    for (let i = 0; i < items.length; i++) {
-      stockCodes.push(await generateStockCode(storeId, i));
-    }
+    // One code per line from the store's counter (lib/inventory/stock-code.ts)
+    // — never a number an earlier, since-deleted piece had.
+    const stockCodes = await allocateStockCodes(prisma, storeId, items.length);
 
     return prisma.$transaction(async (tx) => {
       // 1. Create a new InventoryStock row per line item first, so the
@@ -2258,10 +2223,7 @@ export async function updatePurchase(
     // deleting rows already gone (from the previous, failed attempt inside
     // the same transaction, which rolled back) is a no-op either way.
     await withStockCodeRetry(async () => {
-    const stockCodes: string[] = [];
-    for (let i = 0; i < items.length; i++) {
-      stockCodes.push(await generateStockCode(storeId, i));
-    }
+    const stockCodes = await allocateStockCodes(prisma, storeId, items.length);
 
     return prisma.$transaction(async (tx) => {
       // 1. Drop every old line (unlinks each stock row's FK) then the

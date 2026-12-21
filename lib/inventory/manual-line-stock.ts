@@ -23,6 +23,7 @@ import {
 
 import { prisma } from "@/lib/prisma";
 import { buildSkuPrefix } from "@/lib/inventory/product-sku";
+import { allocateStockCode } from "@/lib/inventory/stock-code";
 import { markSourcePartiesAsSuppliers, missingSourcePartyError } from "@/lib/inventory/line-source-party";
 import { pieceComponentCreates, type ResolvedPiece } from "@/lib/piece-components.server";
 
@@ -222,19 +223,6 @@ async function nextProductCode(tx: Prisma.TransactionClient, storeId: string, sk
   return `${skuPrefix}-${String(highest + 1).padStart(3, "0")}`;
 }
 
-/** Same STK-{year}-{0001} numbering and "highest existing wins" rule as
- *  getNextStockCode (lib/actions/inventory/stock-actions.ts). */
-async function nextStockCode(tx: Prisma.TransactionClient, storeId: string) {
-  const existing = await tx.inventoryStock.findMany({
-    where: { storeId, stockCode: { startsWith: "STK-" } },
-    select: { stockCode: true },
-  });
-  const highest = existing.reduce((max, row) => {
-    const match = /^STK-(?:\d{4}-)?(\d+)$/.exec(row.stockCode);
-    return match ? Math.max(max, Number(match[1])) : max;
-  }, 0);
-  return `STK-${new Date().getFullYear()}-${String(highest + 1).padStart(4, "0")}`;
-}
 
 /**
  * Creates a real Product (named and seeded from the line) and an IN_STOCK
@@ -440,7 +428,7 @@ export async function createStockForManualSaleLine(
     data: {
       storeId,
       productId: product.id,
-      stockCode: await nextStockCode(tx, storeId),
+      stockCode: await allocateStockCode(tx, storeId),
       metalTypeId: metalTypeId ?? undefined,
       purity: line.purity ?? undefined,
       purityLabel: line.purityLabel ?? undefined,

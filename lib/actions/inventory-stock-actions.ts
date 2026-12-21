@@ -23,6 +23,7 @@ import { getFinenessMap } from "@/lib/purity-db";
 import { classifyPurityFamily } from "@/lib/business-units";
 import { getCurrentUser } from "@/lib/auth/auth";
 import { logger } from "@/lib/logger";
+import { allocateStockCode } from "@/lib/inventory/stock-code";
 
 /**
  * This file covers STOCK MOVEMENTS (reserve, damage, karigar issue/receipt,
@@ -810,9 +811,6 @@ export async function receiveItemsFromKarigar(
       storeMetalPurityRows.map((row) => [`${row.storeMetalId}:${row.label}`, Number(row.finenessPercent)]),
     );
     const year = new Date().getFullYear();
-    const baseStockCount = await prisma.inventoryStock.count({
-      where: { storeId, stockCode: { startsWith: `STK-${year}-` } },
-    });
     const baseProductCount = await prisma.product.count({
       where: { storeId, productCode: { startsWith: `KRG-${year}-` } },
     });
@@ -875,7 +873,9 @@ export async function receiveItemsFromKarigar(
         receiveFineWeight += accountedFineWeight;
         plainFineWeightTotal += fineWeight;
 
-        const stockCode = `STK-${year}-${String(baseStockCount + i + 1).padStart(4, "0")}`;
+        // From the store's counter — the old count-based number collided as
+        // soon as any piece of the year had been deleted.
+        const stockCode = await allocateStockCode(tx, storeId);
 
         const stock = await tx.inventoryStock.create({
           data: {

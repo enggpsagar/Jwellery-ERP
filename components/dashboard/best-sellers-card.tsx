@@ -109,7 +109,7 @@ export function BestSellersCard({
 
   return (
     <Card className="h-full gap-0">
-      <CardHeader className="flex flex-col gap-3 border-b [.border-b]:pb-5">
+      <CardHeader className="flex min-w-0 flex-col gap-3 border-b [.border-b]:pb-5">
         <div>
           <CardTitle>Best Sellers</CardTitle>
           <CardDescription>
@@ -141,7 +141,7 @@ export function BestSellersCard({
           />
         </div>
 
-        <div className="flex gap-1 overflow-x-auto border-b" role="tablist" aria-label="Best sellers by">
+        <div className="flex min-w-0 max-w-full gap-1 overflow-x-auto border-b" role="tablist" aria-label="Best sellers by">
           {TABS.map((option) => (
             <button
               key={option.key}

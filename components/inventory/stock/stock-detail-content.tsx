@@ -62,7 +62,7 @@ export function StockDetailContent({
 }) {
   const purchase = stock.purchaseItems?.[0]?.purchase ?? null
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
       <DetailSection title="Basic Information" icon={Boxes} tint="var(--chart-1)" compact>
         <DetailGrid dense>
           <DetailField label="Tag Number" value={stock.tagNumber} />

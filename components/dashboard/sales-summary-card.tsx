@@ -149,7 +149,7 @@ export function SalesSummaryCard({ initialData, initialPeriod }: SalesSummaryCar
             </span>
           </div>
 
-          <div className="flex shrink-0 gap-1 overflow-x-auto rounded-lg border bg-muted/40 p-1">
+          <div className="flex max-w-full flex-wrap gap-1 rounded-lg border bg-muted/40 p-1">
             {PERIOD_OPTIONS.map((option) => (
               <Button
                 key={option}

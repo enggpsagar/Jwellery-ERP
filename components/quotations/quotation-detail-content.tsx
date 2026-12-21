@@ -72,7 +72,7 @@ export function QuotationDetailContent({ quotation }: QuotationDetailContentProp
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border bg-card">
+      <div className="overflow-x-auto rounded-xl border bg-card">
         <table className="min-w-full text-sm">
           <thead className="bg-muted/40">
             <tr className="border-b">

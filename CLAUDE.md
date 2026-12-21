@@ -661,3 +661,10 @@ Playwright suite in `e2e/`, run by `.github/workflows/regression.yml` on every p
 - Migration `20261221100000_stock_code_counter` starts each store past every STK number on a stock row **or** named in a ledger description (pieces deleted before the fix).
 - Add Stock: the form still shows the next code (preview); `createInventoryStock` replaces a posted system code (or none) with a freshly allocated one, so two open forms both save. A non-system code typed in is kept. Stock import gives blank-code rows their numbers only after the whole file validates (placeholders until then). Numbering is store-wide across years (the year in the code is the year it was issued); purchases used to restart per year.
 - e2e: `stock-code-counter.spec.ts`.
+
+## Fixed 2026-12-21: phone-width layout
+
+A 390 px / 768 px audit of every page found item and report tables cut off with no way to scroll (their wrapper was `overflow-hidden`), action-button rows and tab strips that couldn't wrap or shrink, and the stock record panel's cards running past the screen edge.
+- **Every `<table>` wrapper is `overflow-x-auto`, never `overflow-hidden`.** A row of buttons or tabs either wraps (`flex-wrap`) or, when it scrolls sideways on purpose, has `min-w-0` so it can actually shrink. A `grid` with only `lg:grid-cols-…` gets `grid-cols-1` as its base.
+- The invoice / purchase line-item grid scrolls sideways on purpose (`min-w-[960px]` in an `overflow-x-auto` box). `document.scrollWidth` reports 480 there, but the page itself doesn't move. When you audit, check elements past the screen edge outside a scrolling box, not the page width.
+- e2e: `mobile-layout.spec.ts` runs that check on the main pages at 390 px. Add a new page to its list.

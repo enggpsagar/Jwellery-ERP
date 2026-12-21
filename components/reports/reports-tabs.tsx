@@ -514,7 +514,7 @@ export function ReportsTabs({
             resultSummary={`${salesTable.totalCount} of ${salesTable.rawCount}`}
           />
 
-          <div className="overflow-hidden rounded-xl border bg-card">
+          <div className="overflow-x-auto rounded-xl border bg-card">
             <table className="min-w-full text-sm">
               <thead className="bg-muted/40">
                 <tr className="border-b">
@@ -877,7 +877,7 @@ export function ReportsTabs({
             resultSummary={`${inventoryTable.totalCount} of ${inventoryTable.rawCount}`}
           />
 
-          <div className="overflow-hidden rounded-xl border bg-card">
+          <div className="overflow-x-auto rounded-xl border bg-card">
             <table className="min-w-full text-sm">
               <thead className="bg-muted/40">
                 <tr className="border-b">
@@ -1081,7 +1081,7 @@ export function ReportsTabs({
             resultSummary={`${karigarTable.totalCount} of ${karigarTable.rawCount}`}
           />
 
-          <div className="overflow-hidden rounded-xl border bg-card">
+          <div className="overflow-x-auto rounded-xl border bg-card">
             <table className="min-w-full text-sm">
               <thead className="bg-muted/40">
                 <tr className="border-b">
@@ -1157,7 +1157,7 @@ export function ReportsTabs({
             resultSummary={`${duesTable.totalCount} of ${duesTable.rawCount}`}
           />
 
-          <div className="overflow-hidden rounded-xl border bg-card">
+          <div className="overflow-x-auto rounded-xl border bg-card">
             <table className="min-w-full text-sm">
               <thead className="bg-muted/40">
                 <tr className="border-b">

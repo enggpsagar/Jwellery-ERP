@@ -545,7 +545,7 @@ export function LedgerView({ entries, totals }: LedgerViewProps) {
               <span className="font-medium text-foreground">{filtered.length}</span> entries
             </p>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-2">
                 <span className="text-muted-foreground">Show per page</span>
                 <Select

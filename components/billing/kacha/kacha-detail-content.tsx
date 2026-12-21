@@ -23,7 +23,7 @@ export type KachaOldGoldExchange = Awaited<ReturnType<typeof getKachaOldGoldExch
  */
 export function KachaDetailActions({ kachaInvoice }: { kachaInvoice: KachaInvoiceDetail }) {
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       {kachaInvoice.convertedTo ? (
         <Link href={`/billing/${kachaInvoice.convertedTo.id}`}>
           <Button variant="outline" className="gap-2">
@@ -124,7 +124,7 @@ export function KachaDetailContent({
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border bg-card">
+      <div className="overflow-x-auto rounded-xl border bg-card">
         <table className="min-w-full text-sm">
           <thead className="bg-muted/40">
             <tr className="border-b">

@@ -2471,6 +2471,15 @@ enum BrandRadius {
   ROUNDED
 }
 
+// Which side the nav sidebar sits on. Column added by migration
+// 20260915111804_add_sidebar_position (applied to production in Sept 2026);
+// the setting isn't wired into the layout yet — app/(dashboard)/layout.tsx
+// still hardcodes the left side.
+enum SidebarPosition {
+  LEFT
+  RIGHT
+}
+
 /**
  * Per-store visual customization — the Branding page (app/(dashboard)/
  * brand-guide/page.tsx, née the Super-Admin-only static design reference).
@@ -2589,6 +2598,8 @@ model StoreBranding {
   fontWeight BrandFontWeight @default(NORMAL)
   fontStyle  BrandFontStyle  @default(NORMAL)
   radius     BrandRadius     @default(DEFAULT)
+
+  sidebarPosition SidebarPosition @default(LEFT)
 
   updatedAt DateTime @updatedAt
   createdAt DateTime @default(now())

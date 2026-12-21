@@ -1,49 +1,7 @@
-import { expect, test, type Browser, type Page } from "@playwright/test"
-import { encode } from "next-auth/jwt"
+import { expect, test } from "@playwright/test"
 import fs from "node:fs"
-import { db, demoStoreId } from "./helpers"
+import { db, demoStoreId, signedInPage } from "./helpers"
 import { seedStarterMasters } from "../lib/inventory/starter-masters"
-
-/** A browser context signed in as `userId` — same JWT shape global-setup mints
- *  for the demo Admin; checkedAt: 0 makes the app re-read role/store/location
- *  grants from the DB on the first request. */
-async function signedInPage(browser: Browser, userId: string): Promise<Page> {
-  const user = await db().user.findUniqueOrThrow({ where: { id: userId } })
-  const token = await encode({
-    secret: process.env.NEXTAUTH_SECRET!,
-    token: {
-      sub: user.id,
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      storeId: user.storeId,
-      permissions: [],
-      locationIds: [],
-      disabled: false,
-      checkedAt: 0,
-      loginAt: Date.now(),
-    },
-  })
-  const context = await browser.newContext({
-    storageState: {
-      cookies: [
-        {
-          name: "next-auth.session-token",
-          value: token,
-          domain: "localhost",
-          path: "/",
-          expires: Math.floor(Date.now() / 1000) + 3600,
-          httpOnly: true,
-          secure: false,
-          sameSite: "Lax",
-        },
-      ],
-      origins: [],
-    },
-  })
-  return context.newPage()
-}
 
 /** Users export honours the chosen format and the row selection. */
 test("users export: CSV of the selected rows only", async ({ page }) => {

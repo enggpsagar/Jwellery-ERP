@@ -216,7 +216,7 @@ export async function registerStoreAction(
       // Default 5s is too tight for this transaction: it's ~15 sequential
       // writes (store, plan history, owner user + membership, default
       // location, then seedStarterMasters' metals/purities/stone types,
-      // categories with their types, styles, clarities and GST rates) against a remote Neon connection, and a request that
+      // categories with their types, styles, clarities, GST rates and starter products) against a remote Neon connection, and a request that
       // happens to compete for a pooled connection at the same moment (e.g.
       // an OTP request for the same phone, fired the instant the owner's
       // "sign in" link appears) is enough to blow past 5s and roll the whole

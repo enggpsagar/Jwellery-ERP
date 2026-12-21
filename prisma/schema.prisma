@@ -119,6 +119,7 @@ model Store {
 
   promotions          Promotion[]
   @@index([code])
+  @@index([defaultLocationId])
 }
 
 model Plan {

@@ -61,6 +61,17 @@ export const metadata: Metadata = {
     default: APP_NAME,
   },
   description: "Admin dashboard",
+  // The gem-on-gold mark from the sidebar / home page header. Files live in
+  // public/ (middleware lets them through without a session — emails use
+  // apple-icon.png as their header logo).
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "48x48" },
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icon-light-32x32.png", sizes: "32x32", type: "image/png" },
+    ],
+    apple: { url: "/apple-icon.png", sizes: "180x180" },
+  },
 };
 
 // Better Stack's browser (RUM) monitoring — a different product/token from

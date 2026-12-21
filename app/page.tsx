@@ -133,7 +133,7 @@ const JEWELLERY_SPECIFICS = [
   {
     icon: Gem,
     title: "Ready on day one",
-    body: "A new store starts with Gold, Silver and Platinum and their purities, Diamond, Ruby, Emerald and Sapphire, common stone clarities, categories and GST rates already set up — start entering stock straight away, then adjust anything to your own standard.",
+    body: "A new store starts with Gold, Silver and Platinum and their purities, Diamond, Ruby, Emerald and Sapphire, common stone clarities, categories and GST rates already set up, plus ready-made products sold by weight — 24K to 14K gold, fine and sterling silver, platinum 950 and 900, natural and lab-grown diamonds — so you can start entering stock straight away, then adjust anything to your own standard.",
   },
   {
     icon: Scale,

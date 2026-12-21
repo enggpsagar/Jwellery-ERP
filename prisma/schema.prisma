@@ -1152,6 +1152,26 @@ model CreditNote {
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
+  // How the return was refunded. totalAmount stays the value of the goods
+  // returned; what the party actually got is moneyRefund (₹, may be
+  // negative = they owe a discount back) plus metalCredits (fine grams /
+  // carats onto their metal balance). Rows from before 2026-12-22 have
+  // refundMode MONEY and moneyRefund null (= totalAmount).
+  refundMode       CreditNoteRefundMode @default(MONEY)
+  moneyRefund      Decimal?             @db.Decimal(12, 2)
+  /// [{ metalTypeId, name, unit: "g" | "ct", weight }] credited to the party.
+  metalCredits     Json?
+  /// ₹ the store kept: making / hallmark, GST and any fixed ₹ deduction.
+  deductionAmount  Decimal              @default(0) @db.Decimal(12, 2)
+  deductMaking     Boolean              @default(false)
+  deductGst        Boolean              @default(false)
+  weightDeductionPercent Decimal?       @db.Decimal(5, 2)
+  /// Fixed extra deduction: { rupees } or { grams, metalTypeId }.
+  extraDeduction   Json?
+  // Accepted by the owner after the return window (or with returns off).
+  acceptedLate     Boolean              @default(false)
+  lateReason       String?
+
   store         Store            @relation(fields: [storeId], references: [id])
   invoice       Invoice          @relation(fields: [invoiceId], references: [id])
   customer      Customer         @relation(fields: [customerId], references: [id])
@@ -1187,6 +1207,8 @@ model CreditNoteItem {
   quantity         Int      @default(1)
   rate             Decimal? @db.Decimal(12, 2)
   lineTotal        Decimal  @default(0) @db.Decimal(12, 2)
+  /// This line's refund split (lib/billing/return-refund.ts ReturnLineRefund).
+  refundBreakdown  Json?
   createdAt        DateTime @default(now())
 
   creditNote     CreditNote      @relation(fields: [creditNoteId], references: [id], onDelete: Cascade)
@@ -2325,6 +2347,11 @@ model BusinessSettings {
   // a per-item attribute. Only enforced when returnWindowEnabled is true.
   returnWindowDays    Int     @default(30)
 
+  // Default "weight deduction %" (melting / handling loss) taken off the
+  // fine weight when a return is refunded in gold instead of store credit.
+  // Pre-filled on each return, editable there. See lib/billing/return-refund.ts.
+  returnWeightDeductionPercent Decimal @default(0) @db.Decimal(5, 2)
+
   // Whether staff can send a Draft Order's items out to an artisan (Karigar)
   // for work. Off by default is wrong for most stores, so this defaults to
   // true — the point is to let a store that doesn't use artisans turn the
@@ -3041,6 +3068,11 @@ enum PaymentMethod {
   OTHER
 }
 
+enum CreditNoteRefundMode {
+  MONEY
+  METAL
+}
+
 enum LedgerSourceType {
   MANUAL
   SALE
@@ -3074,6 +3106,11 @@ enum LedgerSourceType {
   // leaves the customer holding that value as store credit, since the
   // gold itself stays in stock. See lib/old-gold/exchange.ts.
   OLD_GOLD_EXCHANGE
+  // A party's metal / stone balance (e.g. gold credited on a return) being
+  // used: set off against their bills at a rate (metal DEBIT + money
+  // CREDIT), or handed over as physical metal (metal DEBIT only). See
+  // lib/actions/metal-balance-actions.ts.
+  METAL_SETTLEMENT
 }
 
 // What happened to an Old Gold Exchange's value beyond the bill it was

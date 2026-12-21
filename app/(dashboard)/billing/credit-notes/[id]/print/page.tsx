@@ -7,6 +7,7 @@ import { getBusinessSettings } from "@/lib/actions/settings-actions"
 import { getStoreLocations } from "@/lib/actions/store-location-actions"
 import { InvoicePrintButton } from "@/components/billing/invoice-print-button"
 import { formatShortDate } from "@/lib/utils"
+import { refundBreakdownRows } from "@/lib/billing/return-refund"
 
 type Props = {
   params: Promise<{ id: string }>
@@ -59,6 +60,8 @@ export default async function CreditNotePrintPage({ params }: Props) {
     [creditNote.customer?.city, creditNote.customer?.state].filter(Boolean).join(", "),
     creditNote.customer?.pincode,
   ].filter(Boolean)
+
+  const breakdown = refundBreakdownRows(creditNote.refund, creditNote.totalAmount)
 
   return (
     <div className="mx-auto max-w-5xl space-y-4 p-6 text-xs text-black print:max-w-none print:w-full print:p-0 print:text-[8px]">
@@ -134,10 +137,16 @@ export default async function CreditNotePrintPage({ params }: Props) {
           <tfoot>
             <tr className="[&>td]:border-r [&>td]:border-black [&>td]:p-1 last:[&>td]:border-r-0">
               <td colSpan={4} className="text-right font-semibold">
-                Total Refunded
+                {breakdown.length ? "Value of items returned" : "Total Refunded"}
               </td>
               <td className="text-right font-semibold">{creditNote.totalAmount.toFixed(2)}</td>
             </tr>
+            {breakdown.map((row) => (
+              <tr key={row.label} className="border-t border-black [&>td]:border-r [&>td]:border-black [&>td]:p-1 last:[&>td]:border-r-0">
+                <td colSpan={4} className="text-right">{row.label}</td>
+                <td className="text-right">{row.value}</td>
+              </tr>
+            ))}
           </tfoot>
         </table>
 
@@ -148,8 +157,17 @@ export default async function CreditNotePrintPage({ params }: Props) {
           </div>
         )}
 
+        {creditNote.refund.acceptedLate && (
+          <div className="border-t border-black p-2">
+            <span className="font-semibold">Accepted after the return window: </span>
+            {creditNote.refund.lateReason}
+          </div>
+        )}
+
         <div className="border-t border-black p-2">
-          This amount has been credited to the party's account ledger against invoice{" "}
+          {creditNote.refund.credits.length > 0
+            ? "The metal / stones above have been credited to the party's metal balance, and any money to their account ledger, against invoice"
+            : "This amount has been credited to the party's account ledger against invoice"}{" "}
           {creditNote.invoice.invoiceNumber}.
         </div>
       </div>

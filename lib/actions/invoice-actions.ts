@@ -35,7 +35,7 @@ import type { PieceComponentPayload, StoredPieceComponent } from "@/lib/piece-co
 import { recordOldGoldExchange, resolveOldGoldLines, type OldGoldLineInput } from "@/lib/old-gold/exchange";
 import { round2, splitOldGoldValue } from "@/lib/old-gold/value";
 import { computeRoundOff } from "@/lib/round-off";
-import { requirePermission, requirePermissionInStore } from "@/lib/auth/auth";
+import { getCurrentUser, requirePermission, requirePermissionInStore } from "@/lib/auth/auth";
 import { PERMISSIONS } from "@/lib/permissions";
 import { requireStoreScope, resolveActingStoreId, getStoreIdForRead, assertPlanActiveForExport } from "@/lib/store-context";
 import { invoiceStatusLabel } from "@/lib/status-labels";
@@ -998,6 +998,8 @@ export type CustomerSaleInvoiceOption = {
   invoiceDate: string;
   totalAmount: number;
   balanceAmount: number;
+  /** Past the return window (or returns off) — listed for the store owner only, who may accept it late. */
+  outsideWindow?: boolean;
 };
 
 export type CustomerReturnableInvoices = {
@@ -1040,6 +1042,8 @@ export async function getCustomerReturnableInvoices(
     }),
     getBusinessSettings(),
   ]);
+  const user = await getCurrentUser();
+  const isOwner = user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
 
   const toOption = (invoice: (typeof invoices)[number]): CustomerSaleInvoiceOption => ({
     id: invoice.id,
@@ -1049,16 +1053,19 @@ export async function getCustomerReturnableInvoices(
     balanceAmount: Number(invoice.balanceAmount),
   });
 
-  const refundable =
-    settings.returnWindowEnabled && settings.returnWindowDays > 0
-      ? invoices
-          .filter(
-            (invoice) =>
-              (invoice.status === InvoiceStatus.PAID || invoice.status === InvoiceStatus.PARTIAL) &&
-              getReturnEligibility(invoice.invoiceDate, settings.returnWindowDays).eligible,
-          )
-          .map(toOption)
-      : [];
+  // Inside the window: everyone. Outside it (or with returns off): the
+  // store owner only, flagged, since they may accept a return late.
+  const refundable = invoices
+    .filter((invoice) => invoice.status === InvoiceStatus.PAID || invoice.status === InvoiceStatus.PARTIAL)
+    .map((invoice) => ({
+      ...toOption(invoice),
+      outsideWindow: !(
+        settings.returnWindowEnabled &&
+        settings.returnWindowDays > 0 &&
+        getReturnEligibility(invoice.invoiceDate, settings.returnWindowDays).eligible
+      ),
+    }))
+    .filter((option) => !option.outsideWindow || isOwner);
 
   const replaceable = invoices
     .filter(

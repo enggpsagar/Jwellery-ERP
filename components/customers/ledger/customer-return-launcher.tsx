@@ -102,6 +102,7 @@ export function CustomerReturnLauncher({ customerId, action }: CustomerReturnLau
                     <span className="font-medium">{invoice.invoiceNumber}</span>
                     <span className="block text-xs text-muted-foreground">
                       {invoice.invoiceDate}
+                      {invoice.outsideWindow ? " · outside return window (owner can accept)" : ""}
                     </span>
                   </span>
                   <span className="font-medium">₹{invoice.totalAmount.toFixed(2)}</span>

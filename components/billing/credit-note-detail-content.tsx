@@ -2,6 +2,7 @@ import Link from "next/link"
 
 import type { CreditNoteView } from "@/lib/actions/credit-note-actions"
 import { formatShortDate } from "@/lib/utils"
+import { refundBreakdownRows } from "@/lib/billing/return-refund"
 
 type CreditNoteDetailContentProps = {
   creditNote: CreditNoteView
@@ -15,6 +16,7 @@ type CreditNoteDetailContentProps = {
  * apart.
  */
 export function CreditNoteDetailContent({ creditNote }: CreditNoteDetailContentProps) {
+  const breakdown = refundBreakdownRows(creditNote.refund, creditNote.totalAmount)
   return (
     <div className="space-y-6">
       <div className="rounded-xl border bg-card p-6 space-y-4">
@@ -90,12 +92,25 @@ export function CreditNoteDetailContent({ creditNote }: CreditNoteDetailContentP
         </table>
       </div>
 
-      <div className="rounded-xl border bg-card p-6 max-w-sm ml-auto space-y-1 text-sm">
+      <div className="rounded-xl border bg-card p-6 max-w-sm ml-auto space-y-1 text-sm" data-testid="credit-note-refund">
         <div className="flex justify-between font-semibold text-base">
-          <span>Total Refunded</span>
+          <span>{breakdown.length ? "Value of items returned" : "Total Refunded"}</span>
           <span className="text-red-600">₹{creditNote.totalAmount.toFixed(2)}</span>
         </div>
+        {breakdown.map((row) => (
+          <div key={row.label} className="flex justify-between gap-3">
+            <span className="text-muted-foreground">{row.label}</span>
+            <span className="font-medium">{row.value}</span>
+          </div>
+        ))}
       </div>
+
+      {creditNote.refund.acceptedLate && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 p-6 dark:bg-amber-950/30">
+          <p className="text-sm text-muted-foreground">Accepted after the return window</p>
+          <p className="font-medium">{creditNote.refund.lateReason}</p>
+        </div>
+      )}
 
       {creditNote.notes && (
         <div className="rounded-xl border bg-card p-6">

@@ -101,6 +101,8 @@ export type BusinessSettings = {
   // doc comment and lib/return-window.ts's getReturnEligibility(). Only
   // enforced when returnWindowEnabled is true.
   returnWindowDays: number;
+  /** Default weight deduction % on a return refunded in gold (see lib/billing/return-refund.ts). */
+  returnWeightDeductionPercent: number;
   financialYearStartMonth: number;
   // Each entry is "MONEY" or a live StoreMetal.id — see
   // lib/business-units.server.ts's BusinessUnitOption for the resolved
@@ -168,6 +170,7 @@ function mapSettings(settings: any): BusinessSettings {
     skuFormat: settings.skuFormat ?? SkuFormat.METAL_PURITY_STYLE_CATEGORY,
     styleFieldEnabled: settings.styleFieldEnabled ?? true,
     returnWindowDays: settings.returnWindowDays ?? 30,
+    returnWeightDeductionPercent: Number(settings.returnWeightDeductionPercent ?? 0),
     financialYearStartMonth: settings.financialYearStartMonth ?? 4,
     businessUnits: settings.businessUnits?.length
       ? settings.businessUnits
@@ -351,6 +354,10 @@ export async function updateBusinessSettings(
         eInvoiceEnabled: formData.get("eInvoiceEnabled") === "on",
         showDueDate: formData.get("showDueDate") === "on",
         returnWindowDays: toNumber(formData.get("returnWindowDays"), 30),
+        returnWeightDeductionPercent: Math.min(
+          99,
+          Math.max(0, toNumber(formData.get("returnWeightDeductionPercent"), 0)),
+        ),
         financialYearStartMonth: toNumber(
           formData.get("financialYearStartMonth"),
           4,
@@ -395,6 +402,10 @@ export async function updateBusinessSettings(
         eInvoiceEnabled: formData.get("eInvoiceEnabled") === "on",
         showDueDate: formData.get("showDueDate") === "on",
         returnWindowDays: toNumber(formData.get("returnWindowDays"), 30),
+        returnWeightDeductionPercent: Math.min(
+          99,
+          Math.max(0, toNumber(formData.get("returnWeightDeductionPercent"), 0)),
+        ),
         financialYearStartMonth: toNumber(
           formData.get("financialYearStartMonth"),
           4,

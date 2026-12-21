@@ -675,3 +675,14 @@ A 390 px / 768 px audit of every page found item and report tables cut off with 
 - Rendered by `lib/markdown-lite.tsx` (no Markdown dependency): headings with anchors, paragraphs, lists (one nesting level), tables, block quotes, rules, inline bold / italic / code / links, as React elements — no raw HTML. If the guide starts using other Markdown, add it there.
 - Account menu → **User Guide** for every role except KARIGAR (middleware already keeps artisans to My Jobs / Profile / Contact & FAQ). The account menu trigger now has `aria-label="Account menu"`.
 - e2e: `user-guide.spec.ts`; `mobile-layout.spec.ts` now also runs at 1920 × 1080.
+
+## Added 2026-12-22: Returns refunded in gold, late returns, using a metal balance
+
+Migration `20261222100000_metal_refunds` (CreditNote refund fields, `CreditNoteItem.refundBreakdown`, `BusinessSettings.returnWeightDeductionPercent`, `LedgerSourceType.METAL_SETTLEMENT`).
+- **Refund split is pure** — `lib/billing/return-refund.ts` (`computeLineRefund` per line, `summariseRefund` for the note + the one fixed ₹ / gram deduction, `refundBreakdownRows` for detail / print). The dialog preview and `createCreditNote` both call it — keep it that way.
+  - Metal value = lineTotal − making − hallmark − stones + discount − GST. Discount comes off making first; any left over makes the money part negative (party owes it — posted as a DEBIT).
+  - METAL mode credits Σ fine weight × qty per metal (less weight %), stones in carats when the stone's name matches a gemstone StoreMetal (else their value stays money). Needs the invoice fully paid.
+- **Posting**: money part = one SALE_RETURN CREDIT (or DEBIT if negative, nothing if 0); each metal / stone = a SALE_RETURN CREDIT with metalTypeId + metalWeightFine / caratWeight and amount 0. `ensureBusinessUnits` (`lib/business-units-ensure.ts`) adds those metals to `BusinessSettings.businessUnits`, or the party ledger wouldn't show the balance. Invoice balance moves by the money part only. `CreditNote.totalAmount` stays the value of goods returned; `moneyRefund` null = old rows (= totalAmount).
+- **Late returns**: ADMIN / SUPER_ADMIN may accept outside the window (or with returns off) with a reason (`acceptedLate`, `lateReason`, printed). Staff stay blocked server-side; the Return Items button / party Refund picker show late invoices to the owner only.
+- **Metal balance** (`lib/actions/metal-balance-actions.ts`, party page "Use metal balance"): balance = CREDIT − DEBIT of the party's metal entries. Set-off = metal DEBIT + money CREDIT (both METAL_SETTLEMENT, so never counted as cash in Payment In), FIFO over open invoices + kacha, rest = store credit; default rate = latest MetalRate 24K / silver. Hand-over = metal DEBIT only — **does not take the metal out of a stock lot** (not built). Both lock the Customer row and re-check the balance.
+- e2e: `metal-refund.spec.ts`.

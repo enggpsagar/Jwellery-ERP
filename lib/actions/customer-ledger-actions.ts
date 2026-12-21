@@ -201,6 +201,17 @@ export async function getPartyLedger(customerId: string): Promise<PartyLedger | 
   // exchange's CREDIT) — a payment carrying the same purchaseId must not
   // repeat the metal.
   const metalsOf = (entry: (typeof entries)[number]): PartyLedgerMetal[] => {
+    // Metal / stones credited on a return, or used from the balance.
+    if (
+      (entry.sourceType === "SALE_RETURN" || entry.sourceType === "METAL_SETTLEMENT") &&
+      entry.metalTypeId &&
+      (entry.metalWeightFine || entry.caratWeight)
+    ) {
+      const carats = Number(entry.caratWeight ?? 0)
+      return carats > 0
+        ? [{ label: entry.metalType?.name ?? "Stone", weight: carats, unit: "ct" }]
+        : [{ label: `${entry.metalType?.name ?? "Metal"} (fine)`, weight: Number(entry.metalWeightFine ?? 0), unit: "g" }]
+    }
     const isStockAdded = entry.sourceType === "ADJUSTMENT" && Boolean(entry.vendorId)
     if (isStockAdded && (entry.metalWeight || entry.metalWeightFine)) {
       const purity = stockByCode.get(stockCodeOf(entry.description) ?? "")?.purityLabel

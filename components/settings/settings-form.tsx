@@ -738,6 +738,26 @@ export function SettingsForm({ settings, canEdit, states = [], unitOptions }: Se
               ineligible and can no longer have items returned against it.
             </p>
           </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="returnWeightDeductionPercent">Gold refund weight deduction (%)</Label>
+            <Input
+              id="returnWeightDeductionPercent"
+              name="returnWeightDeductionPercent"
+              type="number"
+              step="0.01"
+              min="0"
+              max="99"
+              placeholder="e.g. 2"
+              defaultValue={settings.returnWeightDeductionPercent}
+            />
+            <p className="text-xs text-muted-foreground">
+              When a return is refunded in gold (fine grams) instead of store
+              credit, this % is taken off the fine weight for melting and
+              handling loss. It's filled in on each return and can be changed
+              there.
+            </p>
+          </div>
         </CardContent>
       </Card>
       </div>

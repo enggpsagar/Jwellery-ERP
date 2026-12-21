@@ -13,6 +13,7 @@ import { formatPartyAmount } from "@/lib/party-balance"
 import { EmailLedgerStatementButton } from "@/components/customers/ledger/email-ledger-statement-button"
 import { CustomerLedgerHistoryTable } from "@/components/customers/ledger/customer-ledger-history-table"
 import { CustomerReturnActions } from "@/components/customers/ledger/customer-return-actions"
+import { MetalBalanceActions } from "@/components/customers/ledger/metal-balance-actions"
 import { PartyBalance } from "@/components/customers/party-balance"
 
 type CustomerLedgerBodyProps = {
@@ -81,6 +82,7 @@ export function CustomerLedgerBody({
           <Link href={`/payments/out?vendorId=${customerId}`}>Payment Out</Link>
         </Button>
         <CustomerReturnActions customerId={customerId} />
+        <MetalBalanceActions customerId={customerId} />
         {rows.length > 0 ? (
           <ExportMenu href={`/customers/${customerId}/ledger-export`} label="Export Ledger" />
         ) : null}

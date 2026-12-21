@@ -8,10 +8,11 @@ import {
   InventoryTransactionType,
   LedgerEntryType,
   LedgerSourceType,
+  Prisma,
 } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
-import { requirePermission } from "@/lib/auth/auth";
+import { getCurrentUser, requirePermission } from "@/lib/auth/auth";
 import { PERMISSIONS } from "@/lib/permissions";
 import { requireStoreScope, getStoreIdForRead, assertPlanActiveForExport } from "@/lib/store-context";
 import { getLocationScope, locationWhere, type LocationScope } from "@/lib/location-scope";
@@ -31,6 +32,17 @@ import { getSheetFeatures } from "@/lib/sheet-features.server";
 import { parseLotDraw } from "@/lib/inventory/weight-lot";
 import { restoreToLot } from "@/lib/inventory/weight-lot.server";
 import { revalidateStockViews } from "@/lib/inventory/revalidate-stock-views";
+import { metalBreakdown, stoneBreakdown } from "@/lib/piece-components";
+import {
+  computeLineRefund,
+  summariseRefund,
+  type ExtraDeduction,
+  type MetalCredit,
+  type RefundMode,
+  type ReturnLineSource,
+} from "@/lib/billing/return-refund";
+import { UserRole } from "@prisma/client";
+import { ensureBusinessUnits } from "@/lib/business-units-ensure";
 
 export type CreditNoteFormState = {
   success: boolean;
@@ -49,6 +61,20 @@ export type ReturnableInvoiceItem = {
   rate: number | null;
   lineTotal: number;
   inventoryStockId: string | null;
+  /** Money and weight parts, for the gold / money refund preview. */
+  refundSource: ReturnLineSource;
+};
+
+/** Everything the return dialog needs, in one call. */
+export type ReturnContext = {
+  items: ReturnableInvoiceItem[];
+  invoiceBalance: number;
+  /** Inside the window (and returns on). */
+  withinWindow: boolean;
+  windowMessage: string | null;
+  /** Owner / Super Admin: may accept a return outside the window. */
+  canAcceptLate: boolean;
+  defaultWeightDeductionPercent: number;
 };
 
 export type CreditNoteItemView = {
@@ -58,6 +84,19 @@ export type CreditNoteItemView = {
   quantity: number;
   rate: number | null;
   lineTotal: number;
+};
+
+export type CreditNoteRefundView = {
+  mode: RefundMode;
+  money: number;
+  credits: MetalCredit[];
+  deductionAmount: number;
+  deductMaking: boolean;
+  deductGst: boolean;
+  weightDeductionPercent: number | null;
+  extraDeduction: ExtraDeduction;
+  acceptedLate: boolean;
+  lateReason: string | null;
 };
 
 export type CreditNoteView = {
@@ -82,6 +121,7 @@ export type CreditNoteView = {
     pincode: string | null;
   } | null;
   items: CreditNoteItemView[];
+  refund: CreditNoteRefundView;
 };
 
 /**
@@ -136,27 +176,118 @@ export async function getInvoiceReturnEligibility(invoiceDate: Date | string): P
 }
 
 /** Line items on this invoice that still have something left to return — feeds the Return Items dialog. */
+const RETURN_ITEM_INCLUDE = {
+  metalType: { select: { name: true } },
+  components: { include: { metalType: { select: { name: true } } } },
+} as const;
+
+type ReturnInvoiceItem = Prisma.InvoiceItemGetPayload<{ include: typeof RETURN_ITEM_INCLUDE }>;
+
+/** The store's gemstones by lower-cased name (a stone credited in carats). */
+async function gemstoneIdsByName(storeId: string): Promise<Map<string, string>> {
+  const gems = await prisma.storeMetal.findMany({
+    where: { storeId, isGemstone: true },
+    select: { id: true, name: true },
+  });
+  return new Map(gems.map((gem) => [gem.name.trim().toLowerCase(), gem.id]));
+}
+
+function refundSourceOf(item: ReturnInvoiceItem, gemstones: Map<string, string>): ReturnLineSource {
+  const metalNames = new Map<string, string>();
+  if (item.metalTypeId && item.metalType) metalNames.set(item.metalTypeId, item.metalType.name);
+  for (const component of item.components) {
+    if (component.metalTypeId && component.metalType) metalNames.set(component.metalTypeId, component.metalType.name);
+  }
+  // A loose stone's line has no metal of its own; its weight is the stone.
+  const metals = metalBreakdown(item)
+    .filter((metal) => metal.metalTypeId && !gemstoneIdsHas(gemstones, metalNames.get(metal.metalTypeId)))
+    .map((metal) => ({
+      metalTypeId: metal.metalTypeId,
+      name: metalNames.get(metal.metalTypeId ?? "") ?? "Metal",
+      fineWeight: metal.fineWeight,
+    }));
+  const stones = stoneBreakdown(item).map((stone) => ({
+    name: stone.name,
+    carats: stone.carats,
+    gemstoneId: gemstones.get(stone.name.toLowerCase()) ?? null,
+  }));
+  return {
+    quantity: item.quantity,
+    lineTotal: Number(item.lineTotal),
+    makingCharge: Number(item.makingCharge),
+    hmCharge: Number(item.hmCharge),
+    stoneCharge: Number(item.stoneCharge),
+    schemeDiscount: Number(item.schemeDiscount),
+    gstAmount: Number(item.cgstAmount) + Number(item.sgstAmount) + Number(item.igstAmount),
+    metals,
+    stones,
+  };
+}
+
+function gemstoneIdsHas(gemstones: Map<string, string>, name: string | undefined) {
+  return !!name && gemstones.has(name.trim().toLowerCase());
+}
+
+function isOwnerRole(role: unknown) {
+  return role === UserRole.ADMIN || role === UserRole.SUPER_ADMIN;
+}
+
 export async function getReturnableInvoiceItems(invoiceId: string): Promise<ReturnableInvoiceItem[] | null> {
+  const context = await getReturnContext(invoiceId);
+  return context?.items ?? null;
+}
+
+/** Items still returnable plus what decides how this return may be refunded. */
+export async function getReturnContext(invoiceId: string): Promise<ReturnContext | null> {
   const storeId = await getStoreIdForRead();
   const invoice = await prisma.invoice.findFirst({
     where: { id: invoiceId, storeId },
-    include: { items: true },
+    include: { items: { include: RETURN_ITEM_INCLUDE } },
   });
   if (!invoice) return null;
 
-  const returnable = await getReturnableQuantities(invoiceId);
+  const [returnable, gemstones, settings, user] = await Promise.all([
+    getReturnableQuantities(invoiceId),
+    gemstoneIdsByName(storeId),
+    getBusinessSettings(),
+    getCurrentUser(),
+  ]);
 
-  return invoice.items
-    .map((item) => ({
-      id: item.id,
-      itemName: item.itemName,
-      quantity: item.quantity,
-      returnableQuantity: returnable.get(item.id) ?? 0,
-      rate: item.rate ? Number(item.rate) : null,
-      lineTotal: Number(item.lineTotal),
-      inventoryStockId: item.inventoryStockId,
-    }))
-    .filter((item) => item.returnableQuantity > 0);
+  const window = returnWindowStatus(invoice.invoiceDate, settings);
+
+  return {
+    items: invoice.items
+      .map((item) => ({
+        id: item.id,
+        itemName: item.itemName,
+        quantity: item.quantity,
+        returnableQuantity: returnable.get(item.id) ?? 0,
+        rate: item.rate ? Number(item.rate) : null,
+        lineTotal: Number(item.lineTotal),
+        inventoryStockId: item.inventoryStockId,
+        refundSource: refundSourceOf(item, gemstones),
+      }))
+      .filter((item) => item.returnableQuantity > 0),
+    invoiceBalance: Number(invoice.balanceAmount),
+    withinWindow: window.ok,
+    windowMessage: window.message,
+    canAcceptLate: isOwnerRole(user?.role),
+    defaultWeightDeductionPercent: Number(settings.returnWeightDeductionPercent ?? 0),
+  };
+}
+
+/** Whether a return on this invoice date is inside the store's policy. */
+function returnWindowStatus(
+  invoiceDate: Date,
+  settings: { returnWindowEnabled: boolean; returnWindowDays: number },
+): { ok: boolean; message: string | null } {
+  if (!settings.returnWindowEnabled) return { ok: false, message: "Returns are currently disabled for this store." };
+  const eligibility = getReturnEligibility(invoiceDate, settings.returnWindowDays);
+  if (eligibility.eligible) return { ok: true, message: null };
+  return {
+    ok: false,
+    message: `The ${settings.returnWindowDays}-day return window for this invoice expired on ${formatShortDate(eligibility.windowExpiresAt)}.`,
+  };
 }
 
 function mapCreditNote(creditNote: any): CreditNoteView {
@@ -195,6 +326,19 @@ function mapCreditNote(creditNote: any): CreditNoteView {
       rate: item.rate ? Number(item.rate) : null,
       lineTotal: Number(item.lineTotal),
     })),
+    refund: {
+      mode: (creditNote.refundMode ?? "MONEY") as RefundMode,
+      money: creditNote.moneyRefund != null ? Number(creditNote.moneyRefund) : Number(creditNote.totalAmount),
+      credits: Array.isArray(creditNote.metalCredits) ? (creditNote.metalCredits as MetalCredit[]) : [],
+      deductionAmount: Number(creditNote.deductionAmount ?? 0),
+      deductMaking: !!creditNote.deductMaking,
+      deductGst: !!creditNote.deductGst,
+      weightDeductionPercent:
+        creditNote.weightDeductionPercent != null ? Number(creditNote.weightDeductionPercent) : null,
+      extraDeduction: (creditNote.extraDeduction ?? null) as ExtraDeduction,
+      acceptedLate: !!creditNote.acceptedLate,
+      lateReason: creditNote.lateReason ?? null,
+    },
   };
 }
 
@@ -438,7 +582,7 @@ export async function createCreditNote(
     const storeId = await requireStoreScope();
     const invoice = await prisma.invoice.findFirst({
       where: { id: invoiceId, storeId },
-      include: { items: true },
+      include: { items: { include: RETURN_ITEM_INCLUDE } },
     });
     if (!invoice) return { success: false, message: "Invoice not found" };
 
@@ -450,15 +594,23 @@ export async function createCreditNote(
     }
 
     const settings = await getBusinessSettings();
-    if (!settings.returnWindowEnabled) {
-      return { success: false, message: "Returns are currently disabled for this store." };
-    }
-    const eligibility = getReturnEligibility(invoice.invoiceDate, settings.returnWindowDays);
-    if (!eligibility.eligible) {
-      return {
-        success: false,
-        message: `The ${settings.returnWindowDays}-day return window for this invoice expired on ${formatShortDate(eligibility.windowExpiresAt)}.`,
-      };
+    // Outside the window (or with returns off) only the store owner may
+    // accept a return, and must say why — printed on the credit note.
+    const window = returnWindowStatus(invoice.invoiceDate, settings);
+    const acceptLate = formData.get("acceptLate") === "1";
+    const lateReason = String(formData.get("lateReason") || "").trim();
+    if (!window.ok) {
+      if (!acceptLate || !isOwnerRole(actor.role)) {
+        return {
+          success: false,
+          message: isOwnerRole(actor.role)
+            ? `${window.message} Tick "Accept outside the return window" and give a reason to accept it anyway.`
+            : `${window.message} Only the store owner can accept it now.`,
+        };
+      }
+      if (lateReason.length < 3) {
+        return { success: false, message: "Give a reason for accepting this return outside the window." };
+      }
     }
 
     let lines: CreditNoteLineInput[];
@@ -473,11 +625,52 @@ export async function createCreditNote(
 
     const reason = String(formData.get("reason") || "").trim() || null;
 
+    // How it's refunded: money (store credit) or metal (fine grams / carats).
+    const refundMode: RefundMode = formData.get("refundMode") === "METAL" ? "METAL" : "MONEY";
+    const deductMaking = formData.get("deductMaking") === "1";
+    const deductGst = formData.get("deductGst") === "1";
+    const weightDeductionPercent = refundMode === "METAL" ? Number(formData.get("weightDeductionPercent") || 0) : 0;
+    if (!Number.isFinite(weightDeductionPercent) || weightDeductionPercent < 0 || weightDeductionPercent >= 100) {
+      return { success: false, message: "Weight deduction must be between 0 and 100%." };
+    }
+    const extraRupees = Number(formData.get("extraRupees") || 0);
+    const extraGrams = refundMode === "METAL" ? Number(formData.get("extraGrams") || 0) : 0;
+    const extraMetalTypeId = String(formData.get("extraMetalTypeId") || "");
+    if (!Number.isFinite(extraRupees) || extraRupees < 0 || !Number.isFinite(extraGrams) || extraGrams < 0) {
+      return { success: false, message: "Enter a valid extra deduction." };
+    }
+    if (extraRupees > 0 && extraGrams > 0) {
+      return { success: false, message: "Use either a ₹ or a gram extra deduction, not both." };
+    }
+    const extraDeduction: ExtraDeduction =
+      extraRupees > 0
+        ? { rupees: Number(extraRupees.toFixed(2)) }
+        : extraGrams > 0
+          ? { grams: Number(extraGrams.toFixed(5)), metalTypeId: extraMetalTypeId }
+          : null;
+
+    // A gold refund gives back the full weight sold, so the bill must be
+    // fully paid first — otherwise the party gets metal they never paid for.
+    if (refundMode === "METAL" && Number(invoice.balanceAmount) > 0.005) {
+      return {
+        success: false,
+        message: `This invoice still has ₹${Number(invoice.balanceAmount).toFixed(2)} to pay. Collect it first, or refund as store credit.`,
+      };
+    }
+
+    const gemstones = await gemstoneIdsByName(storeId);
+    const options = { mode: refundMode, deductMaking, deductGst, weightDeductionPercent };
+
     const returnable = await getReturnableQuantities(invoiceId);
     const itemsById = new Map(invoice.items.map((item) => [item.id, item]));
 
     let totalAmount = 0;
-    const resolvedLines: { item: (typeof invoice.items)[number]; quantity: number; lineTotal: number }[] = [];
+    const resolvedLines: {
+      item: (typeof invoice.items)[number];
+      quantity: number;
+      lineTotal: number;
+      refund: ReturnType<typeof computeLineRefund>;
+    }[] = [];
 
     for (const line of lines) {
       const item = itemsById.get(line.invoiceItemId);
@@ -501,14 +694,23 @@ export async function createCreditNote(
       // Refund the same per-unit value the customer actually paid for this
       // line, not the rate alone — lineTotal already folds in making
       // charge/stone charge/GST/scheme discount per unit.
-      const perUnit = item.quantity > 0 ? Number(item.lineTotal) / item.quantity : 0;
-      const lineTotal = Number((perUnit * quantity).toFixed(2));
+      const refund = computeLineRefund(refundSourceOf(item, gemstones), quantity, options);
+      const lineTotal = refund.lineValue;
       totalAmount += lineTotal;
 
-      resolvedLines.push({ item, quantity, lineTotal });
+      resolvedLines.push({ item, quantity, lineTotal, refund });
     }
 
     totalAmount = Number(totalAmount.toFixed(2));
+    const summary = summariseRefund(
+      resolvedLines.map((line) => line.refund),
+      extraDeduction,
+    );
+    if (summary.error) return { success: false, message: summary.error };
+    if (refundMode === "METAL" && summary.credits.length === 0) {
+      return { success: false, message: "None of these items has a metal weight to credit. Refund as store credit instead." };
+    }
+    const moneyRefund = summary.money;
     const creditNoteNumber = await generateCreditNoteNumber(storeId);
 
     const created = await prisma.$transaction(async (tx) => {
@@ -520,13 +722,23 @@ export async function createCreditNote(
           customerId: invoice.customerId,
           reason,
           totalAmount,
+          refundMode,
+          moneyRefund,
+          metalCredits: summary.credits.length ? (summary.credits as unknown as Prisma.InputJsonValue) : Prisma.JsonNull,
+          deductionAmount: summary.deductionAmount,
+          deductMaking,
+          deductGst,
+          weightDeductionPercent: refundMode === "METAL" ? weightDeductionPercent : null,
+          extraDeduction: extraDeduction ? (extraDeduction as unknown as Prisma.InputJsonValue) : Prisma.JsonNull,
+          acceptedLate: !window.ok,
+          lateReason: !window.ok ? lateReason : null,
           locationId: invoice.locationId ?? undefined,
           createdById: actor.id ?? null,
           createdByName: actor.name ?? actor.email ?? null,
         },
       });
 
-      for (const { item, quantity, lineTotal } of resolvedLines) {
+      for (const { item, quantity, lineTotal, refund } of resolvedLines) {
         await tx.creditNoteItem.create({
           data: {
             creditNoteId: creditNote.id,
@@ -536,6 +748,7 @@ export async function createCreditNote(
             quantity,
             rate: item.rate ?? undefined,
             lineTotal,
+            refundBreakdown: refund as unknown as Prisma.InputJsonValue,
           },
         });
 
@@ -593,19 +806,56 @@ export async function createCreditNote(
       // as invoice-actions.ts's other SALE-sourced entries, tagged
       // SALE_RETURN and linked to this credit note so it reads distinctly
       // from a payment collected or a cancellation write-off.
-      await tx.ledgerEntry.create({
-        data: {
-          storeId,
-          type: LedgerEntryType.CREDIT,
-          sourceType: LedgerSourceType.SALE_RETURN,
-          customerId: invoice.customerId,
-          invoiceId: invoice.id,
-          creditNoteId: creditNote.id,
-          amount: totalAmount,
-          description: `Credit note ${creditNoteNumber} — return against invoice ${invoice.invoiceNumber}`,
-          locationId: invoice.locationId ?? undefined,
-        },
-      });
+      //
+      // Money part: what's refunded in ₹ after deductions. In a gold refund
+      // it's the charges given back (or, if negative, what the party owes —
+      // a DEBIT). Nothing is posted when it's exactly zero.
+      if (Math.abs(moneyRefund) >= 0.005) {
+        await tx.ledgerEntry.create({
+          data: {
+            storeId,
+            type: moneyRefund > 0 ? LedgerEntryType.CREDIT : LedgerEntryType.DEBIT,
+            sourceType: LedgerSourceType.SALE_RETURN,
+            customerId: invoice.customerId,
+            invoiceId: invoice.id,
+            creditNoteId: creditNote.id,
+            amount: Math.abs(moneyRefund),
+            description:
+              moneyRefund > 0
+                ? `Credit note ${creditNoteNumber} — return against invoice ${invoice.invoiceNumber}`
+                : `Credit note ${creditNoteNumber} — owed back on return against invoice ${invoice.invoiceNumber} (discount on returned items)`,
+            locationId: invoice.locationId ?? undefined,
+          },
+        });
+      }
+
+      // Metal part: fine grams / carats onto the party's metal balance
+      // (a CREDIT = the store owes them that much metal). ₹0 — the money
+      // balance doesn't move; it's used later from the party's ledger.
+      for (const credit of summary.credits) {
+        await tx.ledgerEntry.create({
+          data: {
+            storeId,
+            type: LedgerEntryType.CREDIT,
+            sourceType: LedgerSourceType.SALE_RETURN,
+            customerId: invoice.customerId,
+            invoiceId: invoice.id,
+            creditNoteId: creditNote.id,
+            metalTypeId: credit.metalTypeId,
+            ...(credit.unit === "ct"
+              ? { caratWeight: credit.weight }
+              : { metalWeight: credit.weight, metalWeightFine: credit.weight }),
+            amount: 0,
+            description: `Credit note ${creditNoteNumber} — ${credit.weight} ${credit.unit === "ct" ? "ct" : "g fine"} ${credit.name} credited for return against invoice ${invoice.invoiceNumber}`,
+            locationId: invoice.locationId ?? undefined,
+          },
+        });
+      }
+      await ensureBusinessUnits(
+        tx,
+        storeId,
+        summary.credits.map((credit) => credit.metalTypeId),
+      );
 
       // The invoice's own balanceAmount/status were previously left
       // completely untouched by a return — the ledger above correctly
@@ -621,8 +871,10 @@ export async function createCreditNote(
       // "outstanding" aggregate in this app already only sums
       // balanceAmount > 0, so that correctly stops counting it as
       // receivable rather than needing a separate flag.
+      // Only the money refunded moves the bill; metal credited sits on
+      // the party's metal balance instead.
       const newBalance = Number(
-        (Number(invoice.balanceAmount) - totalAmount).toFixed(2),
+        (Number(invoice.balanceAmount) - moneyRefund).toFixed(2),
       );
       await tx.invoice.update({
         where: { id: invoice.id },

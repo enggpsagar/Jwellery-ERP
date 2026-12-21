@@ -1189,6 +1189,8 @@ export async function getRecentActivity(
       action = "Applied store credit";
     } else if (entry.sourceType === "OLD_GOLD_EXCHANGE") {
       action = "Bought from customer in exchange";
+    } else if (entry.sourceType === "METAL_SETTLEMENT") {
+      action = "Metal balance used";
     } else if (entry.sourceType === "ADJUSTMENT") {
       action = "Balance adjusted";
     } else if (entry.sourceType === "KARIGAR_ISSUE") {

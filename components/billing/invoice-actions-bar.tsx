@@ -1,5 +1,7 @@
 "use client"
 
+import { useSession } from "next-auth/react"
+
 import Link from "next/link"
 import { Pencil, Printer, Undo2 } from "lucide-react"
 
@@ -104,7 +106,12 @@ export function InvoiceActionsBar({
     returnWindowEnabled &&
     returnWindowDays > 0
   const returnEligibility = getReturnEligibility(new Date(invoice.invoiceDate), returnWindowDays)
-  const canReturnItems = isReturnable && returnEligibility.eligible
+  // The store owner may still accept a return outside the window (or with
+  // returns switched off) — the dialog asks for a reason.
+  const { data: session } = useSession()
+  const isOwner = session?.user?.role === "ADMIN" || session?.user?.role === "SUPER_ADMIN"
+  const isPaidOrPartial = invoice.status === "PAID" || invoice.status === "PARTIAL"
+  const canReturnItems = (isReturnable && returnEligibility.eligible) || (isPaidOrPartial && isOwner)
 
   if (isCancelled && !canReturnItems) return null
 

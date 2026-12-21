@@ -89,7 +89,8 @@ Settings → **Business Settings** has these tabs:
   The metal-wise Ledger only shows the units ticked here.
 - **Feature Toggles** — turn on or off: E-way Bill, E-Invoice (IRN), Send to Artisan,
   Due Date, Style field.
-- **Return Policy** — whether returns are allowed and the return window (default 30 days).
+- **Return Policy** — whether returns are allowed, the return window (default 30 days), and
+  the weight deduction % taken when a return is refunded in gold.
 - **Invoice Preferences** — prefix, starting number, terms, notes, print layout
   (A4 template or Thermal 80 mm), Hallmark charge per piece.
 
@@ -324,7 +325,27 @@ on the invoice. Any excess is kept as store credit or paid out.
 #### Returns — Credit Notes
 
 Within the return window, a sold item can be returned on a **Credit Note**: the stock
-comes back and the party is credited (usable as store credit).
+comes back and the party is credited. In **Return Items** choose how to refund:
+
+- **Store credit (₹)** — money on the party's balance, as before.
+- **Gold / metal by weight** — the party gets the metal back as **fine (24K) grams** (net
+  weight × purity), and diamonds / stones in **carats** when the stone is one of your
+  gemstones. The invoice must be fully paid first.
+
+Deductions, each optional: **making & hallmark not refunded**, **GST not refunded** (both
+ticked by default for a gold refund), a **weight deduction %** for melting / loss (default
+in Settings → Return Policy), and **one other deduction** in ₹ or grams. A discount given on
+the item comes off the making charge first; if it was bigger than the making, the credit
+note shows what the party owes back.
+
+**Late returns:** after the return window, staff can't return items. The **store owner** can
+tick **Accept outside the return window** and give a reason — it's printed on the credit
+note.
+
+**Using a gold balance:** on the party's page, **Use metal balance** lets you **set it off
+against bills** (at a rate per gram — today's 24K rate is filled in; it settles their oldest
+bills first, anything left stays as store credit) or **hand over metal** when you give them
+the gold. The balance shows on the party's ledger until it's used.
 
 #### Offers & Vouchers
 

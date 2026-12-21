@@ -3,7 +3,7 @@
 A plain-language guide to running your business on Swarna Suite. Written for the
 **Store Owner (Admin)** — the person who sets the store up and manages the team.
 
-_Last updated: 5 October 2026._
+_Last updated: 21 December 2026._
 
 ---
 
@@ -62,11 +62,17 @@ A new store already comes **pre-filled** with what you need to start entering st
 | Categories: Ornament (Ring, Chain, Necklace…), Coin, Bar, Loose Stone, Diamond | Settings → Metals & Categories |
 | Styles (Ladies, Gents, Kids, Unisex) and Stone Clarities (EF/VVS … IJ/SI) | Settings → Metals & Categories |
 | GST rates: **3%** (gold, silver, platinum, jewellery — the default), **0.25%** (rough/loose diamonds and stones), **5%** (artisan job work), **0%** | Settings → GST Rates |
+| **Ready-made products, sold by weight**: 24 / 22 / 20 / 18 / 14 Carat Gold, Fine Silver 999, Sterling Silver 925, Platinum 950 / 900 (category *Bullion*), and Natural and Lab-Grown Diamond (Loose) | Inventory → Products |
 | A **Main Counter** location (stores registered from the website) | Settings → Locations |
 
-> **Check the GST rates with your CA.** They are starting values, not tax advice.
-> The rate for cut & polished diamonds in particular is quoted differently by
-> different sources.
+> **Check the GST rates and HSN codes with your CA.** They are starting values, not tax
+> advice. The rate for cut & polished diamonds in particular is quoted differently by
+> different sources, so the two ready-made diamond products have no GST rate set — add
+> the one your CA confirms.
+
+The ready-made products are only for stores registered from 21 December 2026 onwards;
+older stores keep the products they already have. They are ordinary products — rename,
+change or archive them like any other.
 
 Then do these once, in this order, before your team starts entering real data.
 
@@ -81,8 +87,8 @@ Settings → **Business Settings** has these tabs:
 - **Address** and **Bank Details** — the bank block prints as "Pay To" on invoices.
 - **Business Model** — which units you settle balances in: Money, plus any metal or stone.
   The metal-wise Ledger only shows the units ticked here.
-- **Feature Toggles** — turn on or off: Supplier module, E-way Bill, E-Invoice (IRN),
-  Send to Artisan, Due Date, Style field.
+- **Feature Toggles** — turn on or off: E-way Bill, E-Invoice (IRN), Send to Artisan,
+  Due Date, Style field.
 - **Return Policy** — whether returns are allowed and the return window (default 30 days).
 - **Invoice Preferences** — prefix, starting number, terms, notes, print layout
   (A4 template or Thermal 80 mm), Hallmark charge per piece.
@@ -161,7 +167,7 @@ several stores and switch between them from the store switcher in the top bar.
 
 Open the user and set **Module Access**. The sections you can grant or withhold:
 
-Dashboard · Parties · Suppliers · Inventory · Billing · Quotations · Purchases ·
+Dashboard · Parties · Inventory · Billing · Quotations · Purchases ·
 Artisan Management · Reports · Ledger
 
 A Staff member without a section does not see it in the sidebar, cannot reach it by
@@ -183,22 +189,31 @@ invoices, purchases and stock tagged to those locations.
 
 ### Parties (customers and suppliers)
 
-One **Parties** list holds everyone you trade with. A party you buy from is marked as a
-supplier automatically the first time you record a purchase from them (or tick
-**Also Supplier**). A party's page shows its **customer balance** and **supplier
-balance** separately, with buttons for **Sale, Payment In, New Purchase and Payment Out**,
-and a statement you can email.
+One **Parties** list holds everyone you trade with — there is no separate supplier list.
+You can sell to and buy from the same party.
+
+Each party has **one ledger and one balance**: what they owe you for sales, less what you
+owe them for purchases, after payments. It shows as **Receivable** (they owe you),
+**Payable** (you owe them) or **Settled**. When you add a party, its **opening balance**
+is marked Receivable or Payable too.
+
+Click a party's **name** on the list to open a pop-up with their details, balance and full
+ledger history. The party's page has buttons for **Sale, Payment In, New Purchase and
+Payment Out**, a ledger export, and a statement you can email.
 
 Mark a party **GST registered (B2B)** and add their GSTIN to print it on invoices.
 Phone is optional. Parties can be imported from Excel and archived.
-
-Turn on **Settings → Feature Toggles → Supplier module** for a separate **Suppliers** menu.
 
 ### Inventory — Products and Stock
 
 - **Product** — the design: what an item *is*.
 - **Stock** — the actual pieces you hold, each with its own stock code, weight, quantity
   and a printable tag.
+
+> **Stock comes in only on a purchase.** Every **Add Stock** button opens **New Purchase**,
+> so each piece carries its supplier, their bill number, GST and what you owe for it. For
+> opening stock with no real supplier, record it as a purchase too. Older pieces that were
+> added without a purchase have a **Convert to purchase** button on their stock page.
 
 Adding a product:
 
@@ -216,19 +231,47 @@ Stock shows **Qty in stock** with an *In Stock / Out of Stock* filter. Tags prin
 Products can have several images, can be archived, and can be imported from Excel
 (optionally with opening stock).
 
+**Stock codes** (`STK-2026-0001` …) are given automatically and **never repeat** — not even
+after a piece is deleted — so an old code always points to the same piece.
+
+The weights you enter on a product are only what a new purchase line starts with. Once you
+hold stock, the product shows the **weight actually in stock**.
+
+#### Sold by weight (bars, coins, loose stones)
+
+Turn on **Sold by weight** for bulk stock such as bullion, coins or a parcel of loose
+stones. Each purchase of it becomes one **lot**, and a sale takes just the weight you sell
+(grams, or carats for stones) — the rest stays in stock until the lot is used up. The
+ready-made products are already set to sell by weight. Once a product has stock or bills,
+its name, metal, purity, stone, category and *Sold by weight* setting are locked; use
+**Create new product** instead.
+
 ### Purchases
 
-**Purchases → Purchase Bills** — record what you buy from any party. Pick a product or
-choose **Enter Manually**. A purchase **creates stock automatically**, one entry per line.
-GST and HSN are per line; diamonds are entered in carats. An unpaid balance goes to the
-party's supplier balance. Drafts and partial purchases can be edited line by line.
+**Purchases → Purchase Bills** — record what you buy from any party, with their bill
+number. Each line is an **existing product** (search for it) or **+ New product** (details
+typed on the line). For an existing product the weights and HSN start from the product
+but are the piece's own — change them to what was actually delivered. If a new product
+matches one you already have, you're offered to add to that one instead.
+
+A purchase **creates stock automatically**, one entry per line. GST is per line and split
+into CGST / SGST / IGST; diamonds are entered in carats. What you haven't paid is added to
+the party's balance as **Payable**, and the bill shows as **Unpaid** until it's paid.
+Drafts and partial purchases can be edited line by line.
+
+The Purchases list is grouped **by supplier** (one row each, with their ledger beside it);
+switch to the bills view to see every bill.
 
 **Purchases → From Customers** lists **Customer Exchanges** (see Billing).
 
 ### Quotations
 
-A quotation is only a proposal — it does **not** touch stock or the ledger. Nothing moves
-until you **convert it to an invoice**. Date, valid-until and notes can be edited.
+A quotation is only a proposal — it does **not** touch stock or the ledger, and it doesn't
+hold pieces for the customer. Nothing moves until you **convert it to an invoice**. Date,
+valid-until and notes can be edited; to change the items, make a new quotation.
+
+Converting checks the stock again: if a quoted piece has been sold, or a lot no longer
+holds the quoted weight, the conversion stops and tells you what's short.
 
 ### Billing
 
@@ -256,10 +299,16 @@ Rules to know on every sale:
   A Composition-scheme store never charges GST.
 - **Hallmark charge** fills in automatically for hallmarkable purities.
 - **Discount** (% or ₹), editable **Round Off**, and a **payment method** for money taken now.
-- **Store credit** a party holds can be applied on the invoice or when recording a payment.
+- **Store credit** — if you owe the party money (their balance is Payable, e.g. for gold
+  you bought from them), that amount can be set off against the sale on the invoice or
+  when recording a payment.
+- **Sold-by-weight lots** — pick the lot and enter the weight you're selling; the form
+  shows how much is left in the lot.
 - **Vouchers** — enter a voucher code; the discount comes off before GST.
 - Invoices can be **edited**, or **cancelled and replaced**. Each invoice shows who
-  raised it and its payment history.
+  raised it and its payment history. Once an invoice has a credit note (a return) it can't
+  be edited any more, but it can still be cancelled — only the items not returned go back
+  into stock.
 - Optional **Due Date**, **E-way Bill** and **E-Invoice (IRN)** details (Settings toggles).
 - Print on an **A4 template** or **Thermal 80 mm**, email it, or **share as a PDF on WhatsApp**.
 - Invoice numbers carry the date but keep running — they do not restart each day.
@@ -280,7 +329,13 @@ comes back and the party is credited (usable as store credit).
 #### Offers & Vouchers
 
 Create **% off**, **flat ₹ off** or **Buy X Get Y** offers, then issue single-use codes
-to customers. A code is redeemed on New Invoice.
+to customers. A code can be entered on a **Tax Invoice, Estimate or Quotation**; the
+discount comes off before GST.
+
+- On an **Estimate** a voucher is used up when you save it, and carries over when the
+  estimate becomes a Tax Invoice. Deleting the estimate frees the voucher.
+- A **Quotation** doesn't use the code up. It's checked again when you convert the
+  quotation; if the offer no longer applies, you can convert without it.
 
 ### Draft Orders (custom / phone orders)
 
@@ -312,8 +367,9 @@ or artisan, even when it isn't tied to one invoice or purchase.
 ### Ledger
 
 - **Ledger Entries** — every transaction across parties and artisans, with filters.
-- **Metal-wise** — a day-by-day purchased / sold breakdown per metal (diamonds in carats)
-  with a running closing balance. Only shows the units ticked in
+- **Metal-wise** — a day-by-day purchased / sold breakdown per metal with a running
+  closing balance. Diamonds and other stones are counted in **carats**, including stones
+  set in jewellery, and loose stones appear under their own stone. Only shows the units ticked in
   **Settings → Business Settings → Business Model**.
 
 ### Reports
@@ -326,7 +382,8 @@ wastage, sold, remaining. Filter by financial year or dates. Reports and Ledger 
 
 ### Dashboard
 
-Sales trend by metal, best sellers, metal stock and money KPIs, with Daily/Monthly
+Sales trend by metal, best sellers, metal and stone stock (stones in carats) and money
+cards — **Total Receivable**, **Total Payable** and the **Net** — with Daily/Monthly
 toggles. Cards can be dragged and resized; your layout is remembered.
 
 ### Weight calculation (Settings → Weights)
@@ -381,6 +438,10 @@ arrow buttons do the same on a phone.
 
 ## 6. Search, notifications and help
 
+- **Open any record from its list** — click the first column (number, code or name) on any
+  list to see the record in a pop-up without leaving the list.
+- **Works on a phone or tablet.** Every page fits the screen; wide tables (invoice lines,
+  reports) scroll sideways inside their box.
 - **Search (Ctrl + K)** — jump to any party, invoice, product or stock piece from anywhere.
 - **Bell icon** — alerts such as unpaid invoices, overdue artisan jobs and out-of-stock
   products, limited to what your role and locations cover.

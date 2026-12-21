@@ -37,7 +37,7 @@ export default async function CreditNotesPage({ searchParams }: CreditNotesPageP
   })
 
   return (
-    <main className="space-y-6 p-6">
+    <div className="space-y-6 p-6">
       <PageBackHeader
         title="Credit Notes"
         description="Returns processed against paid invoices."
@@ -57,6 +57,6 @@ export default async function CreditNotesPage({ searchParams }: CreditNotesPageP
           showPageSizeSelector
         />
       ) : null}
-    </main>
+    </div>
   )
 }

@@ -55,7 +55,7 @@ export default async function ConvertQuotationToInvoicePage({ params }: Props) {
     Math.round(((taxableAmount * businessSettings.defaultGstRate) / 100) * 100) / 100
 
   return (
-    <main className="space-y-6 p-6">
+    <div className="space-y-6 p-6">
       <PageBackHeader
         title={`Convert ${quotation.quotationNumber} to Invoice`}
         description="Finalize tax and payment details to issue an invoice for this quotation."
@@ -71,6 +71,6 @@ export default async function ConvertQuotationToInvoicePage({ params }: Props) {
         gstScheme={businessSettings.gstScheme}
         storeState={businessSettings.state}
       />
-    </main>
+    </div>
   )
 }

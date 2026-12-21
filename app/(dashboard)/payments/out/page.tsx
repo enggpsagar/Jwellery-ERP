@@ -24,7 +24,7 @@ export default async function PaymentOutPage() {
   ])
 
   return (
-    <main className="space-y-6 p-6">
+    <div className="space-y-6 p-6">
       <PageBackHeader
         title="Payment Out"
         description="Every payment made to a vendor or artisan — from a purchase bill, an artisan's own payment action, or recorded here directly."
@@ -39,6 +39,6 @@ export default async function PaymentOutPage() {
       />
 
       <PaymentsOutTable rows={rows} />
-    </main>
+    </div>
   )
 }

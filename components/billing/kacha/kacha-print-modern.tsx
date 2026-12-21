@@ -67,7 +67,7 @@ export function KachaPrintModern({ kachaInvoice, settings, exchange }: KachaPrin
   const statusPillClass = STATUS_PILL_CLASSES[kachaInvoice.status] ?? "bg-white/25 text-white"
 
   return (
-    <main className="mx-auto max-w-3xl bg-white p-6 text-[13px] text-slate-900 print:max-w-none print:w-full print:p-0 print:text-[10px]">
+    <div className="mx-auto max-w-3xl bg-white p-6 text-[13px] text-slate-900 print:max-w-none print:w-full print:p-0 print:text-[10px]">
       {/* Forces the header/table/total gradients and tints to print by
           default — see Classic's identical rule for why this is necessary
           rather than cosmetic. */}
@@ -275,6 +275,6 @@ export function KachaPrintModern({ kachaInvoice, settings, exchange }: KachaPrin
           </div>
         </div>
       </div>
-    </main>
+    </div>
   )
 }

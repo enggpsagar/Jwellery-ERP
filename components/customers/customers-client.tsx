@@ -62,7 +62,7 @@ export function CustomersClient({
   }, [customers])
 
   return (
-    <main className="space-y-6 p-6">
+    <div className="space-y-6 p-6">
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 className="text-2xl font-semibold">{title}</h1>
@@ -142,6 +142,6 @@ export function CustomersClient({
         states={states}
         onOpenChange={recordDialog.dialogProps.onOpenChange}
       />
-    </main>
+    </div>
   )
 }

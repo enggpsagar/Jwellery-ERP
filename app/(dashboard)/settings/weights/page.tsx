@@ -21,7 +21,7 @@ export default async function WeightSettingsPage() {
   const data = await getWeightSettingsPage();
 
   return (
-    <main className="mx-auto w-full max-w-5xl space-y-6 p-6">
+    <div className="mx-auto w-full max-w-5xl space-y-6 p-6">
       <PageBackHeader
         title="Weights"
         description="How net weight and fine (24K) weight are worked out, and how weights are rounded."
@@ -32,6 +32,6 @@ export default async function WeightSettingsPage() {
       <SettingsTabs active="weights" role={access.role} />
 
       <WeightSettingsForm initial={data.settings} initialJob={data.job} log={data.log} />
-    </main>
+    </div>
   );
 }

@@ -14,6 +14,11 @@ import { gemstoneCarats, metalBreakdown, stoneBreakdown } from "@/lib/piece-comp
 import { getPartyNetBalances } from "@/lib/core/customer";
 import { partyBalanceDirection, partyBalanceTotals } from "@/lib/party-balance";
 
+/** Money on dashboard cards: Indian grouping, always two decimals (₹16,400.00,
+    ₹9,10,164.80), matching the Sales card. */
+const inr = (value: number) =>
+  `₹${value.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
 /**
  * What counts as metal still on hand.
  *
@@ -220,7 +225,6 @@ export async function getDashboardStats(): Promise<DashboardStat[]> {
   const partyTotals = partyBalanceTotals(partyNets.values());
   const atYourLocations = scope.restricted ? " (your locations)" : "";
   const netDirection = partyBalanceDirection(partyTotals.net);
-  const inr = (value: number) => `₹${value.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
   const parties = (count: number) => `${count} part${count === 1 ? "y" : "ies"}`;
   const todayPurchases = Number(todayPurchasesAgg._sum.totalAmount ?? 0);
   const totalPurchases = Number(totalPurchasesAgg._sum.totalAmount ?? 0);
@@ -264,7 +268,7 @@ export async function getDashboardStats(): Promise<DashboardStat[]> {
     },
     {
       label: "Net Party Balance",
-      value: netDirection === "Settled" ? "₹0" : inr(Math.abs(partyTotals.net)),
+      value: inr(netDirection === "Settled" ? 0 : Math.abs(partyTotals.net)),
       change: "",
       trend: partyTotals.net >= 0 ? "up" : "down",
       sub:
@@ -282,10 +286,10 @@ export async function getDashboardStats(): Promise<DashboardStat[]> {
     },
     {
       label: "Total Purchases",
-      value: `₹${totalPurchases.toLocaleString("en-IN")}`,
+      value: inr(totalPurchases),
       change: "",
       trend: "up",
-      sub: `₹${todayPurchases.toLocaleString("en-IN")} today · ${totalPurchaseCount} purchase${totalPurchaseCount === 1 ? "" : "s"}`,
+      sub: `${inr(todayPurchases)} today · ${totalPurchaseCount} purchase${totalPurchaseCount === 1 ? "" : "s"}`,
       icon: "truck",
     },
     ...metalStats.map((metal) => ({
@@ -1101,7 +1105,7 @@ export async function getRecentTransactions(
       type: "Sale" as const,
       metal,
       weight: totalWeight > 0 ? `${wf.g(totalWeight)} g fine` : "—",
-      amount: `₹${Number(inv.totalAmount).toLocaleString("en-IN")}`,
+      amount: inr(Number(inv.totalAmount)),
       status: STATUS_MAP[inv.status] ?? "Pending",
       date: formatShortDateTime(inv.invoiceDate),
     };
@@ -1198,7 +1202,7 @@ export async function getRecentActivity(
     const amountOrWeight =
       entryWeight && entry.metalType
         ? `${entry.metalType.name} · ${wf.g(Number(entryWeight))} g${entry.metalWeightFine ? " fine" : ""}`
-        : `₹${Number(entry.amount).toLocaleString("en-IN")}`;
+        : inr(Number(entry.amount));
     // "by <staff name>" answers who actually recorded this — createdBy is
     // nullable (entries written before that column existed have none), so
     // this quietly drops rather than showing "by null" for those.

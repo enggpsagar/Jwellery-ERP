@@ -48,7 +48,7 @@ export default async function ProductDetailsPage({ params, searchParams }: Props
   if (!product) notFound()
 
   return (
-    <main className="mx-auto w-full max-w-5xl space-y-6 p-6">
+    <div className="mx-auto w-full max-w-5xl space-y-6 p-6">
       <PageBackHeader
         title={product.name}
         description={`Product Code: ${product.productCode}`}
@@ -78,6 +78,6 @@ export default async function ProductDetailsPage({ params, searchParams }: Props
 
       <ProductDetailContent product={product} canEdit={canEdit} />
       <ProductStockHistory productId={product.id} />
-    </main>
+    </div>
   )
 }

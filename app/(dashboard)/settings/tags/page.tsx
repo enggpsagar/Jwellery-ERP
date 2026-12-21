@@ -28,7 +28,7 @@ export default async function TagSettingsPage() {
   const [settings, storeName] = await Promise.all([getStockTagSettings(), resolveStoreName(storeId)]);
 
   return (
-    <main className="mx-auto w-full max-w-5xl space-y-6 p-6">
+    <div className="mx-auto w-full max-w-5xl space-y-6 p-6">
       <PageBackHeader
         title="QR & Barcode Tags"
         description="Choose what prints on your stock tags."
@@ -39,6 +39,6 @@ export default async function TagSettingsPage() {
       <SettingsTabs active="tags" role={currentUser?.role} />
 
       <StockTagSettingsForm initial={settings} storeName={storeName} canEdit={canEdit} />
-    </main>
+    </div>
   );
 }

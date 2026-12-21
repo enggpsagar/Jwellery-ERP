@@ -91,7 +91,7 @@ export default async function ReceiveItemsPage({ params }: Props) {
   }));
 
   return (
-    <main className="mx-auto w-full min-w-0 max-w-6xl space-y-6 p-6">
+    <div className="mx-auto w-full min-w-0 max-w-6xl space-y-6 p-6">
       <PageBackHeader
         title={`Receive Items — ${karigar.name}`}
         description={`Job ${job.jobNumber ?? job.id} · Issued ${formatDate(job.issueDate)} · ${
@@ -121,6 +121,6 @@ export default async function ReceiveItemsPage({ params }: Props) {
         defaultLocationId={defaultLocationId}
         draftOrderItems={draftOrderItems}
       />
-    </main>
+    </div>
   );
 }

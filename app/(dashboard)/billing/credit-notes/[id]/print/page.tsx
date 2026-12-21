@@ -61,7 +61,7 @@ export default async function CreditNotePrintPage({ params }: Props) {
   ].filter(Boolean)
 
   return (
-    <main className="mx-auto max-w-5xl space-y-4 p-6 text-xs text-black print:max-w-none print:w-full print:p-0 print:text-[8px]">
+    <div className="mx-auto max-w-5xl space-y-4 p-6 text-xs text-black print:max-w-none print:w-full print:p-0 print:text-[8px]">
       <style>{"@page { size: A4 portrait; margin: 8mm; }"}</style>
 
       <div className="flex justify-end print:hidden">
@@ -153,6 +153,6 @@ export default async function CreditNotePrintPage({ params }: Props) {
           {creditNote.invoice.invoiceNumber}.
         </div>
       </div>
-    </main>
+    </div>
   )
 }

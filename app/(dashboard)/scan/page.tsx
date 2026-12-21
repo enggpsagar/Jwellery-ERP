@@ -30,7 +30,7 @@ export default async function ScanPage({ searchParams }: ScanPageProps) {
 
   if (!summary) {
     return (
-      <main className="mx-auto w-full max-w-lg p-4 sm:p-6">
+      <div className="mx-auto w-full max-w-lg p-4 sm:p-6">
         <Card>
           <CardContent className="flex flex-col items-center gap-4 p-8 text-center">
             <ScanLine className="size-10 text-muted-foreground" />
@@ -46,14 +46,14 @@ export default async function ScanPage({ searchParams }: ScanPageProps) {
             </Button>
           </CardContent>
         </Card>
-      </main>
+      </div>
     )
   }
 
   const justAdded = params.added
 
   return (
-    <main className="mx-auto w-full max-w-lg space-y-4 p-4 sm:p-6">
+    <div className="mx-auto w-full max-w-lg space-y-4 p-4 sm:p-6">
       {justAdded ? (
         <Card className="border-[color-mix(in_oklab,var(--chart-3)_45%,transparent)]">
           <CardContent className="flex flex-col items-center gap-2 p-6 text-center">
@@ -108,6 +108,6 @@ export default async function ScanPage({ searchParams }: ScanPageProps) {
           </p>
         </CardContent>
       </Card>
-    </main>
+    </div>
   )
 }

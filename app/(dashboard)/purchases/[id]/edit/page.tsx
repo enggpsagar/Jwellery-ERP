@@ -130,7 +130,7 @@ export default async function EditPurchasePage({ params }: Props) {
   })
 
   return (
-    <main className="mx-auto w-full min-w-0 max-w-6xl space-y-6 p-6">
+    <div className="mx-auto w-full min-w-0 max-w-6xl space-y-6 p-6">
       <ResetFormWrapper
         requireConfirm
         header={{
@@ -164,6 +164,6 @@ export default async function EditPurchasePage({ params }: Props) {
           />
         </Suspense>
       </ResetFormWrapper>
-    </main>
+    </div>
   )
 }

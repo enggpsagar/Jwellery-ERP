@@ -164,7 +164,7 @@ export default async function ReplaceInvoicePage({ params }: Props) {
   })
 
   return (
-    <main className="mx-auto w-full min-w-0 max-w-6xl space-y-6 p-6">
+    <div className="mx-auto w-full min-w-0 max-w-6xl space-y-6 p-6">
       <PageBackHeader
         title={`Replace ${cancelledInvoice.invoiceNumber}`}
         description="Review and adjust before saving as a new invoice."
@@ -204,6 +204,6 @@ export default async function ReplaceInvoicePage({ params }: Props) {
         replacesInvoiceNumber={cancelledInvoice.invoiceNumber}
         defaultNotes={cancelledInvoice.notes || businessSettings.invoiceNotes || undefined}
       />
-    </main>
+    </div>
   )
 }

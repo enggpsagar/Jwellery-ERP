@@ -62,7 +62,7 @@ export function DisabledKarigarsClient({
   }
 
   return (
-    <main className="space-y-6 p-6">
+    <div className="space-y-6 p-6">
       <PageBackHeader
         title="Disabled Artisans"
         description="Artisans removed from the active list. Their job and ledger history is kept — enabling one makes it available in Artisans again."
@@ -100,6 +100,6 @@ export function DisabledKarigarsClient({
           <DisabledKarigarDetailPanel karigarId={recordDialog.openId} />
         </RecordDetailDialog>
       </div>
-    </main>
+    </div>
   )
 }

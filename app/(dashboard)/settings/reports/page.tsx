@@ -25,7 +25,7 @@ export default async function ReportsSettingsPage() {
   const settings = await getReportSettings()
 
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-6 p-6">
+    <div className="mx-auto w-full max-w-3xl space-y-6 p-6">
       <PageBackHeader
         title="Reports & Notifications"
         description="Choose how often this store's trading summary is emailed, who receives it, or send one right now."
@@ -36,6 +36,6 @@ export default async function ReportsSettingsPage() {
       <SettingsTabs active="reports" role={currentUser?.role} />
 
       <ReportSettingsForm initial={settings} />
-    </main>
+    </div>
   )
 }

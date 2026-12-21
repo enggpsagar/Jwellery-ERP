@@ -40,7 +40,7 @@ export default async function NewQuotationPage() {
     ])
 
   return (
-    <main className="space-y-6 p-6">
+    <div className="space-y-6 p-6">
       <ResetFormWrapper
         requireConfirm
         header={{
@@ -72,6 +72,6 @@ export default async function NewQuotationPage() {
           }}
         />
       </ResetFormWrapper>
-    </main>
+    </div>
   )
 }

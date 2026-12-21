@@ -17,7 +17,7 @@ export default async function KarigarLedgerPage() {
   const summary = await getKarigarLedgerSummary()
 
   return (
-    <main className="space-y-6 p-6">
+    <div className="space-y-6 p-6">
       <PageBackHeader
         title="Artisan Ledger"
         description="Gold and payment balance across every artisan."
@@ -26,6 +26,6 @@ export default async function KarigarLedgerPage() {
       />
 
       <KarigarLedgerSummaryTable rows={summary.rows} totals={summary.totals} />
-    </main>
+    </div>
   )
 }

@@ -31,7 +31,7 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
   const next = clampMonth(year, month + 1)
 
   return (
-    <main className="space-y-6 p-6">
+    <div className="space-y-6 p-6">
       <CalendarPageContent
         year={year}
         month={month}
@@ -39,6 +39,6 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
         prevHref={`/calendar?year=${prev.year}&month=${prev.month}`}
         nextHref={`/calendar?year=${next.year}&month=${next.month}`}
       />
-    </main>
+    </div>
   )
 }

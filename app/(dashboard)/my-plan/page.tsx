@@ -62,7 +62,7 @@ export default async function MyPlanPage() {
 
   if (!data) {
     return (
-      <main className="p-6">
+      <div className="p-6">
         <Card>
           <CardContent className="flex flex-col items-center gap-3 p-10 text-center">
             <CreditCard className="size-10 text-muted-foreground" />
@@ -74,7 +74,7 @@ export default async function MyPlanPage() {
             </div>
           </CardContent>
         </Card>
-      </main>
+      </div>
     )
   }
 
@@ -82,7 +82,7 @@ export default async function MyPlanPage() {
   const { daysRemaining } = overview
 
   return (
-    <main className="space-y-6 p-6">
+    <div className="space-y-6 p-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div className="flex items-center gap-3">
@@ -218,6 +218,6 @@ export default async function MyPlanPage() {
           </div>
         </CardContent>
       </Card>
-    </main>
+    </div>
   )
 }

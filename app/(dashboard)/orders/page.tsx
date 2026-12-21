@@ -53,7 +53,7 @@ export default async function DraftOrdersPage({ searchParams }: DraftOrdersPageP
   ])
 
   return (
-    <main className="space-y-6 p-6">
+    <div className="space-y-6 p-6">
       <PageBackHeader
         title="Draft Orders"
         description="Phone/counter orders — capture what a party wants, send it to an artisan, and it becomes real Product & Inventory once received."
@@ -74,6 +74,6 @@ export default async function DraftOrdersPage({ searchParams }: DraftOrdersPageP
         defaultLocationId={defaultLocationId}
         sendToArtisanEnabled={settings.sendToArtisanEnabled}
       />
-    </main>
+    </div>
   )
 }

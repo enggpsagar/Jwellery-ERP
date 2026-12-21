@@ -157,7 +157,7 @@ export default async function EditInvoicePage({ params }: Props) {
   })
 
   return (
-    <main className="mx-auto w-full min-w-0 max-w-6xl space-y-6 p-6">
+    <div className="mx-auto w-full min-w-0 max-w-6xl space-y-6 p-6">
       <PageBackHeader
         title={`Edit ${invoice.invoiceNumber}`}
         description="Change quantities, rates, making/stone charges, or any line item — stock and the party's ledger are reconciled automatically."
@@ -201,6 +201,6 @@ export default async function EditInvoicePage({ params }: Props) {
         editInvoiceId={invoice.id}
         defaultNotes={invoice.notes || businessSettings.invoiceNotes || undefined}
       />
-    </main>
+    </div>
   )
 }

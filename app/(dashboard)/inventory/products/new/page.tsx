@@ -54,7 +54,7 @@ export default async function NewProductPage({
     : undefined;
 
   return (
-    <main className="mx-auto w-full min-w-0 max-w-6xl space-y-6 p-6">
+    <div className="mx-auto w-full min-w-0 max-w-6xl space-y-6 p-6">
       <ResetFormWrapper
         header={{
           title: "Add Product",
@@ -80,6 +80,6 @@ export default async function NewProductPage({
           initialProduct={initialProduct}
         />
       </ResetFormWrapper>
-    </main>
+    </div>
   );
 }

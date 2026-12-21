@@ -41,7 +41,7 @@ export default async function InvoicePrintPage({ params }: Props) {
 
   if (!invoice) notFound()
 
-  // Thermal is a fully separate, narrower layout (own <main>/<style>/@page —
+  // Thermal is a fully separate, narrower layout (own <div>/<style>/@page —
   // see InvoicePrintThermal's own doc comment) rather than a variant nested
   // inside the A4 markup below; only the Back/Print header row is
   // duplicated between the two branches.
@@ -64,7 +64,7 @@ export default async function InvoicePrintPage({ params }: Props) {
   }
 
   // A4 has four store-selectable templates (BusinessSettings.invoiceTemplate)
-  // — each is a fully self-contained component (own <main>/<style>/@page,
+  // — each is a fully self-contained component (own <div>/<style>/@page,
   // own copies of the small print-formatting helpers), same "separate
   // top-level component per format" pattern as the Thermal branch above.
   // Only the Back/Print header row is shared across all of them.

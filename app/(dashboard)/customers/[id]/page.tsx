@@ -50,7 +50,7 @@ export default async function CustomerDetailsPage({
   }
 
   return (
-    <main className="mx-auto w-full max-w-5xl space-y-6 p-6">
+    <div className="mx-auto w-full max-w-5xl space-y-6 p-6">
       <PageBackHeader
         title={toTitleCase(customer.name)}
         description="Party details and account information"
@@ -69,6 +69,6 @@ export default async function CustomerDetailsPage({
           />
         }
       />
-    </main>
+    </div>
   )
 }

@@ -60,7 +60,7 @@ export function QuotationPrintThermal({ quotation, settings }: QuotationPrintThe
   const gstPercent = effectiveGstPercent(quotation)
 
   return (
-    <main className="mx-auto w-[80mm] space-y-2 bg-white p-2 font-mono text-[11px] leading-tight text-slate-900 print:w-full print:p-0">
+    <div className="mx-auto w-[80mm] space-y-2 bg-white p-2 font-mono text-[11px] leading-tight text-slate-900 print:w-full print:p-0">
       <style>
         {`@page { size: 80mm auto; margin: 3mm; }
           @media print {
@@ -176,6 +176,6 @@ export function QuotationPrintThermal({ quotation, settings }: QuotationPrintThe
       <p className="border-t border-dashed border-slate-500 pt-1 text-center">
         Thank you for your business!
       </p>
-    </main>
+    </div>
   )
 }

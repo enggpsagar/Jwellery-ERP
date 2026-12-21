@@ -143,7 +143,7 @@ export function QuotationPrintElegant({ quotation, settings }: QuotationPrintEle
   const subtotal = quotation.subtotal + quotation.makingCharges + quotation.stoneCharges
 
   return (
-    <main className="mx-auto max-w-3xl space-y-4 bg-white p-6 text-[13px] text-slate-900 print:max-w-none print:w-full print:p-0 print:text-[10px]">
+    <div className="mx-auto max-w-3xl space-y-4 bg-white p-6 text-[13px] text-slate-900 print:max-w-none print:w-full print:p-0 print:text-[10px]">
       <style>
         {`@page { size: A4 portrait; margin: 10mm; }
           @media print {
@@ -404,6 +404,6 @@ export function QuotationPrintElegant({ quotation, settings }: QuotationPrintEle
       </div>
 
       <p className="text-center text-[9px] text-gray-500 print:text-[7px]">Generated with {APP_NAME}</p>
-    </main>
+    </div>
   )
 }

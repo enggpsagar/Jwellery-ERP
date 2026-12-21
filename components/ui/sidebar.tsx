@@ -464,9 +464,11 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
   )
 }
 
-function SidebarInset({ className, ...props }: React.ComponentProps<"main">) {
+function SidebarInset({ className, ...props }: React.ComponentProps<"div">) {
+  // A div, not <main>: the (dashboard) layout puts the page in its own <main>,
+  // and a page must have exactly one main landmark.
   return (
-    <main
+    <div
       data-slot="sidebar-inset"
       className={cn(
         // min-w-0: a flex child otherwise refuses to shrink below its

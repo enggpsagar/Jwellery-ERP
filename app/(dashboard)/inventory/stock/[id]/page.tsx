@@ -51,7 +51,7 @@ export default async function InventoryStockDetailsPage({
   const qrDataUrl = await QRCode.toDataURL(`${baseUrl}/s/${stock.id}`)
 
   return (
-    <main className="space-y-6 p-6">
+    <div className="space-y-6 p-6">
       <div className="space-y-3">
         <Link
           href="/inventory/stock"
@@ -97,6 +97,6 @@ export default async function InventoryStockDetailsPage({
           <StockQrCard stockId={stock.id} dataUrl={qrDataUrl} />
         }
       />
-    </main>
+    </div>
   )
 }

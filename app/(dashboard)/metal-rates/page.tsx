@@ -38,7 +38,7 @@ export default async function MetalRatesPage() {
   }));
 
   return (
-    <main className="flex flex-1 flex-col gap-6 p-6">
+    <div className="flex flex-1 flex-col gap-6 p-6">
       <PageBackHeader
         title="Metal Rate History"
         description="Your own selling rates, and the market Gold & Silver prices fetched daily."
@@ -49,6 +49,6 @@ export default async function MetalRatesPage() {
       <SellingRateHistory rows={sellingHistory} />
 
       <MetalRatesTable data={formattedRates} />
-    </main>
+    </div>
   );
 }

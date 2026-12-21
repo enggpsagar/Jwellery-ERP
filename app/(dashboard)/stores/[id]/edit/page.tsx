@@ -33,7 +33,7 @@ export default async function EditStorePage({ params }: EditStorePageProps) {
   }
 
   return (
-    <main className="mx-auto w-full max-w-4xl space-y-6 p-6">
+    <div className="mx-auto w-full max-w-4xl space-y-6 p-6">
       <PageBackHeader
         title="Edit Store"
         description={`Update details for ${store.name}.`}
@@ -42,6 +42,6 @@ export default async function EditStorePage({ params }: EditStorePageProps) {
       />
 
       <EditStoreForm store={store} />
-    </main>
+    </div>
   )
 }

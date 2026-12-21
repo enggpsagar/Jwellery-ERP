@@ -33,7 +33,7 @@ export default async function DraftOrderDetailPage({ params }: Props) {
   ])
 
   return (
-    <main className="mx-auto w-full max-w-5xl space-y-6 p-6">
+    <div className="mx-auto w-full max-w-5xl space-y-6 p-6">
       <PageBackHeader
         title={`Draft Order ${order.orderNumber}`}
         description={order.customer ? `For ${order.customer.name}` : undefined}
@@ -51,6 +51,6 @@ export default async function DraftOrderDetailPage({ params }: Props) {
       />
 
       <DraftOrderDetailContent order={order} />
-    </main>
+    </div>
   )
 }

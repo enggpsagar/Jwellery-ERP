@@ -143,7 +143,7 @@ export default async function InventoryDashboardPage() {
   const soldRows = stockItems.filter((item) => item.status === "SOLD").length
 
   return (
-    <main className="space-y-6 p-6">
+    <div className="space-y-6 p-6">
       <PageBackHeader
         title="Inventory"
         description="Manage jewellery products and actual stock pieces from one place."
@@ -213,6 +213,6 @@ export default async function InventoryDashboardPage() {
           tint="var(--chart-3)"
         />
       </section>
-    </main>
+    </div>
   )
 }

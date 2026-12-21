@@ -39,7 +39,7 @@ export default async function TaxonomySettingsPage() {
   const sampleCategory = categories.find((category) => category.isActive) ?? categories[0];
 
   return (
-    <main className="mx-auto w-full max-w-5xl space-y-6 p-6">
+    <div className="mx-auto w-full max-w-5xl space-y-6 p-6">
       <PageBackHeader
         title="Metals, Stones & Categories"
         description="Define the metals, stones, categories, and item types your store deals in."
@@ -68,6 +68,6 @@ export default async function TaxonomySettingsPage() {
         sampleMetalName={sampleMetal?.name ?? "Gold"}
         sampleCategoryName={sampleCategory?.name ?? "Ring"}
       />
-    </main>
+    </div>
   );
 }

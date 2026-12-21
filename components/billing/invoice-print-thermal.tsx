@@ -50,7 +50,7 @@ export function InvoicePrintThermal({ invoice, settings, exchange }: InvoicePrin
   const totalIgst = invoice.items.reduce((sum, item) => sum + item.igstAmount, 0)
 
   return (
-    <main className="mx-auto w-[80mm] space-y-2 bg-white p-2 font-mono text-[11px] leading-tight text-slate-900 print:w-full print:p-0">
+    <div className="mx-auto w-[80mm] space-y-2 bg-white p-2 font-mono text-[11px] leading-tight text-slate-900 print:w-full print:p-0">
       <style>
         {`@page { size: 80mm auto; margin: 3mm; }
           @media print {
@@ -199,6 +199,6 @@ export function InvoicePrintThermal({ invoice, settings, exchange }: InvoicePrin
       <p className="border-t border-dashed border-slate-500 pt-1 text-center">
         Thank you for your business!
       </p>
-    </main>
+    </div>
   )
 }

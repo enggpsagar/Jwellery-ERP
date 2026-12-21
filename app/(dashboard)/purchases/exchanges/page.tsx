@@ -42,7 +42,7 @@ export default async function CustomerExchangesPage() {
   ]
 
   return (
-    <main className="space-y-6 p-6">
+    <div className="space-y-6 p-6">
       <PageBackHeader
         title="Bought from Customers"
         description="Gold, silver and diamonds bought from customers against new jewellery — each is a purchase linked to its invoice."
@@ -152,6 +152,6 @@ export default async function CustomerExchangesPage() {
       {truncated ? (
         <p className="text-xs text-muted-foreground">Showing the latest 300 exchanges; totals above cover all of them.</p>
       ) : null}
-    </main>
+    </div>
   )
 }

@@ -189,7 +189,7 @@ export function CategoryChart({ initialData, initialPeriod }: CategoryChartProps
           <div className="text-right">
             <p className="text-xs text-muted-foreground">Total</p>
             <p className="text-lg font-semibold tabular-nums">
-              ₹{data.total.toLocaleString("en-IN")}
+              ₹{data.total.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </p>
           </div>
         </div>
@@ -234,7 +234,7 @@ export function CategoryChart({ initialData, initialPeriod }: CategoryChartProps
                             {name}
                           </span>
                           <span className="font-medium tabular-nums">
-                            ₹{Number(value).toLocaleString("en-IN")}
+                            ₹{Number(value).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </span>
                         </div>
                       )}

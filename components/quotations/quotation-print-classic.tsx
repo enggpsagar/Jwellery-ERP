@@ -105,7 +105,7 @@ export function QuotationPrintClassic({ quotation, settings }: QuotationPrintCla
   const subtotal = quotation.subtotal + quotation.makingCharges + quotation.stoneCharges
 
   return (
-    <main className="mx-auto max-w-3xl space-y-4 bg-white p-6 text-[13px] text-slate-900 print:max-w-none print:w-full print:p-0 print:text-[10px]">
+    <div className="mx-auto max-w-3xl space-y-4 bg-white p-6 text-[13px] text-slate-900 print:max-w-none print:w-full print:p-0 print:text-[10px]">
       {/* Without this, Chrome/Edge/Firefox all default the print dialog's
           own "Background graphics" toggle to OFF, silently dropping every
           background color on this page (the violet header, table header,
@@ -368,6 +368,6 @@ export function QuotationPrintClassic({ quotation, settings }: QuotationPrintCla
       </div>
 
       <p className="text-center text-[9px] text-gray-500 print:text-[7px]">Generated with {APP_NAME}</p>
-    </main>
+    </div>
   )
 }

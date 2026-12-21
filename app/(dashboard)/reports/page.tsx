@@ -63,7 +63,7 @@ export default async function ReportsPage({ searchParams }: Props) {
     ])
 
   return (
-    <main className="space-y-6 p-6">
+    <div className="space-y-6 p-6">
       <PageBackHeader
         title="Reports"
         description="Sales, inventory, artisan, and party due summaries."
@@ -84,6 +84,6 @@ export default async function ReportsPage({ searchParams }: Props) {
         itemLedger={itemLedger}
         financialYears={financialYears}
       />
-    </main>
+    </div>
   )
 }

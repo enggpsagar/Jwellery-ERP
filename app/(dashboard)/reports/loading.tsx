@@ -55,7 +55,7 @@ export default function ReportsLoading() {
   }
 
   return (
-    <main className="space-y-6 p-6">
+    <div className="space-y-6 p-6">
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4">
         <Loader className="h-24 w-24" />
         <p className="text-sm text-muted-foreground">Loading reports...</p>
@@ -79,6 +79,6 @@ export default function ReportsLoading() {
           </div>
         )}
       </div>
-    </main>
+    </div>
   )
 }

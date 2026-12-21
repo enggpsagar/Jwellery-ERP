@@ -25,7 +25,7 @@ export default async function GstRateSettingsPage() {
   const rates = await getGstRates();
 
   return (
-    <main className="mx-auto w-full max-w-5xl space-y-6 p-6">
+    <div className="mx-auto w-full max-w-5xl space-y-6 p-6">
       <PageBackHeader
         title="GST Rates"
         description="Define the GST rates your store applies on Invoices, Purchases, and Quotations."
@@ -36,6 +36,6 @@ export default async function GstRateSettingsPage() {
       <SettingsTabs active="gst-rates" role={currentUser?.role} />
 
       <GstRateSettingsForm rates={rates} canEdit={canEdit} />
-    </main>
+    </div>
   );
 }

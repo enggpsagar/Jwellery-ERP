@@ -114,7 +114,7 @@ export function KarigarsClient({
   )
 
   return (
-    <main className="space-y-6 p-6">
+    <div className="space-y-6 p-6">
       <PageBackHeader
         title="Artisans"
         description="Manage jewellery artisans and their job records."
@@ -183,6 +183,6 @@ export function KarigarsClient({
           <KarigarDetailPanel karigarId={recordDialog.openId} />
         </RecordDetailDialog>
       </div>
-    </main>
+    </div>
   )
 }

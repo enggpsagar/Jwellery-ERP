@@ -69,7 +69,7 @@ export function StockClient({ stockItems, pagination, totals, metals, categoryFi
   const addStockHref = activeProductId ? `/purchases/new?productId=${activeProductId}` : "/purchases/new"
 
   return (
-    <main className="space-y-6 p-6">
+    <div className="space-y-6 p-6">
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <PageBackHeader
           title="Inventory Stock"
@@ -162,6 +162,6 @@ export function StockClient({ stockItems, pagination, totals, metals, categoryFi
           <StockDetailPanel stockId={recordDialog.openId} showLocation={showLocation} />
         </RecordDetailDialog>
       </div>
-    </main>
+    </div>
   )
 }

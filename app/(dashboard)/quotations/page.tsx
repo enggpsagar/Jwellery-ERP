@@ -49,7 +49,7 @@ export default async function QuotationsPage({ searchParams }: QuotationsPagePro
   })
 
   return (
-    <main className="space-y-6 p-6">
+    <div className="space-y-6 p-6">
       <PageBackHeader
         title="Quotations"
         description="Create and track price quotations for parties."
@@ -63,6 +63,6 @@ export default async function QuotationsPage({ searchParams }: QuotationsPagePro
       />
 
       <QuotationsClient quotations={quotations} pagination={pagination} />
-    </main>
+    </div>
   )
 }

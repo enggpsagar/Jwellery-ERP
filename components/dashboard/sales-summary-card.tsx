@@ -127,7 +127,7 @@ export function SalesSummaryCard({ initialData, initialPeriod }: SalesSummaryCar
             <span className="text-sm font-medium text-muted-foreground">Sales</span>
             <div className="flex flex-wrap items-baseline gap-2">
               <span className="text-2xl font-semibold tracking-tight tabular-nums">
-                ₹{currentTotal.toLocaleString("en-IN")}
+                ₹{currentTotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
               <span
                 className={cn(

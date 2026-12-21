@@ -36,7 +36,7 @@ export default async function KachaInvoiceDetailPage({ params }: Props) {
   const oldGoldExchange = await getKachaOldGoldExchange(kachaInvoice.id)
 
   return (
-    <main className="space-y-6 p-6">
+    <div className="space-y-6 p-6">
       <PageBackHeader
         title={kachaInvoice.slipNumber}
         description={kachaInvoice.customer?.name ?? ""}
@@ -46,6 +46,6 @@ export default async function KachaInvoiceDetailPage({ params }: Props) {
       />
 
       <KachaDetailContent kachaInvoice={kachaInvoice} oldGoldExchange={oldGoldExchange} />
-    </main>
+    </div>
   )
 }

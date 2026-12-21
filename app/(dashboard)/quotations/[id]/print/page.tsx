@@ -44,7 +44,7 @@ export default async function QuotationPrintPage({ params }: Props) {
 
   if (!quotation) notFound()
 
-  // Thermal is a fully separate, narrower layout (own <main>/<style>/@page —
+  // Thermal is a fully separate, narrower layout (own <div>/<style>/@page —
   // see QuotationPrintThermal's own doc comment) rather than a variant
   // nested inside the A4 markup below; only the Back/Print header row is
   // duplicated between the two branches.

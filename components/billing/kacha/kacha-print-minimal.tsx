@@ -79,7 +79,7 @@ export function KachaPrintMinimal({ kachaInvoice, settings, exchange }: KachaPri
   const subtotal = kachaInvoice.subtotal + kachaInvoice.makingCharges + kachaInvoice.stoneCharges
 
   return (
-    <main className="mx-auto max-w-3xl bg-white p-6 text-[13px] text-slate-900 print:max-w-none print:w-full print:p-0 print:text-[10px]">
+    <div className="mx-auto max-w-3xl bg-white p-6 text-[13px] text-slate-900 print:max-w-none print:w-full print:p-0 print:text-[10px]">
       <style>
         {`@page { size: A4 portrait; margin: 10mm; }
           @media print {
@@ -265,6 +265,6 @@ export function KachaPrintMinimal({ kachaInvoice, settings, exchange }: KachaPri
           )}
         </div>
       </div>
-    </main>
+    </div>
   )
 }

@@ -70,7 +70,7 @@ export function ArchivedCustomersClient({
   }
 
   return (
-    <main className="space-y-6 p-6">
+    <div className="space-y-6 p-6">
       <PageBackHeader
         title="Archived Parties"
         description="Parties removed from the active list. Restoring one makes it available in Parties again."
@@ -111,6 +111,6 @@ export function ArchivedCustomersClient({
           <ArchivedCustomerDetailPanel customerId={recordDialog.openId} states={states} />
         </RecordDetailDialog>
       </div>
-    </main>
+    </div>
   )
 }

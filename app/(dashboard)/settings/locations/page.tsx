@@ -32,7 +32,7 @@ export default async function LocationsSettingsPage() {
   ]);
 
   return (
-    <main className="mx-auto w-full max-w-5xl space-y-6 p-6">
+    <div className="mx-auto w-full max-w-5xl space-y-6 p-6">
       <PageBackHeader
         title="Locations"
         description="Where your store keeps stock, and which states it delivers to."
@@ -49,6 +49,6 @@ export default async function LocationsSettingsPage() {
         initialSelectedIds={settings.allowedDeliveryStateIds}
         canEdit={canEdit}
       />
-    </main>
+    </div>
   );
 }

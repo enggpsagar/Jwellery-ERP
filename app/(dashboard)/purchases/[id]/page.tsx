@@ -35,7 +35,7 @@ export default async function PurchaseDetailPage({ params }: Props) {
   if (!purchase) notFound()
 
   return (
-    <main className="mx-auto w-full max-w-5xl space-y-6 p-6">
+    <div className="mx-auto w-full max-w-5xl space-y-6 p-6">
       <PageBackHeader
         title={purchase.purchaseNumber}
         description={purchase.vendor?.name ?? ""}
@@ -56,6 +56,6 @@ export default async function PurchaseDetailPage({ params }: Props) {
       />
 
       <PurchaseDetailContent purchase={purchase} />
-    </main>
+    </div>
   )
 }

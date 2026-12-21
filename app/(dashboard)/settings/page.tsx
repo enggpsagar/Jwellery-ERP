@@ -34,7 +34,7 @@ export default async function SettingsPage() {
   ]);
 
   return (
-    <main className="mx-auto w-full max-w-5xl space-y-6 p-6">
+    <div className="mx-auto w-full max-w-5xl space-y-6 p-6">
       <PageBackHeader
         title="Settings"
         description="Manage your business profile, GST details, and invoice preferences."
@@ -50,6 +50,6 @@ export default async function SettingsPage() {
         states={states}
         unitOptions={businessUnitOptions}
       />
-    </main>
+    </div>
   );
 }

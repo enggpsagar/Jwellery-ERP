@@ -54,7 +54,7 @@ export default async function StockPrintQrPage({
   const count = tags.length
 
   return (
-    <main className="space-y-6 p-6">
+    <div className="space-y-6 p-6">
       {/* Only the tags print — each on its own 80×30mm thermal label,
           outside the dashboard layout. See StockQrLabelPrintStyles. */}
       <StockQrLabelPrintStyles />
@@ -96,6 +96,6 @@ export default async function StockPrintQrPage({
           {labels}
         </div>
       )}
-    </main>
+    </div>
   )
 }

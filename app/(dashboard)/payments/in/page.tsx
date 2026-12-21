@@ -16,7 +16,7 @@ export default async function PaymentInPage() {
   const [rows, customers] = await Promise.all([getPaymentsIn(), getPaymentFormCustomersWithBalance()])
 
   return (
-    <main className="space-y-6 p-6">
+    <div className="space-y-6 p-6">
       <PageBackHeader
         title="Payment In"
         description="Every payment received from a party — from an invoice, an Estimate, or recorded here directly."
@@ -26,6 +26,6 @@ export default async function PaymentInPage() {
       />
 
       <PaymentsInTable rows={rows} />
-    </main>
+    </div>
   )
 }

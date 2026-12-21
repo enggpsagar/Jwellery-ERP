@@ -70,7 +70,7 @@ export default async function ProductEditPage({
   }
 
   return (
-    <main className="mx-auto w-full min-w-0 max-w-6xl space-y-6 p-6">
+    <div className="mx-auto w-full min-w-0 max-w-6xl space-y-6 p-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="mb-2">
@@ -102,6 +102,6 @@ export default async function ProductEditPage({
         gstRates={gstRates}
         styleFieldEnabled={businessSettings.styleFieldEnabled}
       />
-    </main>
+    </div>
   )
 }

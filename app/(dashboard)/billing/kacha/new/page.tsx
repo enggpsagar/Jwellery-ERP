@@ -40,7 +40,7 @@ export default async function NewKachaInvoicePage() {
     ])
 
   return (
-    <main className="space-y-6 p-6">
+    <div className="space-y-6 p-6">
       <ResetFormWrapper
         requireConfirm
         header={{
@@ -69,6 +69,6 @@ export default async function NewKachaInvoicePage() {
           initialLocationId={defaultLocationId}
         />
       </ResetFormWrapper>
-    </main>
+    </div>
   )
 }

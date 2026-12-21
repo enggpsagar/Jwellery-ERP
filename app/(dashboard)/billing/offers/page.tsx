@@ -31,7 +31,7 @@ export default async function OffersPage() {
   ])
 
   return (
-    <main className="space-y-6 p-4 sm:p-6">
+    <div className="space-y-6 p-4 sm:p-6">
       <PageBackHeader
         title="Offers & Vouchers"
         description="Discounts customers redeem with a code on New Invoice — open to everyone, or as single-use vouchers you hand out."
@@ -51,6 +51,6 @@ export default async function OffersPage() {
         customers={customers}
         canEdit={canEdit}
       />
-    </main>
+    </div>
   )
 }

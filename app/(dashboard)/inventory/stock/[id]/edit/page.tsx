@@ -60,7 +60,7 @@ export default async function EditInventoryStockPage({
 
 
   return (
-    <main className="mx-auto w-full max-w-4xl space-y-6 p-6">
+    <div className="mx-auto w-full max-w-4xl space-y-6 p-6">
 
       <PageBackHeader
         title="Edit Stock"
@@ -79,6 +79,6 @@ export default async function EditInventoryStockPage({
         suppliers={suppliers}
       />
 
-    </main>
+    </div>
   );
 }

@@ -88,7 +88,7 @@ export function ProductsClient({
   }, [products])
 
   return (
-    <main className="space-y-6 p-6">
+    <div className="space-y-6 p-6">
       <PageBackHeader
         title="Products"
         description="Manage jewellery product masters."
@@ -201,6 +201,6 @@ export function ProductsClient({
           <ProductDetailPanel productId={recordDialog.openId} canEdit={canEdit} refreshToken={detailRefreshToken} />
         </RecordDetailDialog>
       </div>
-    </main>
+    </div>
   )
 }

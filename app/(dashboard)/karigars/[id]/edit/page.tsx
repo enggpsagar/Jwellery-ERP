@@ -44,7 +44,7 @@ export default async function EditKarigarPage({ params }: Props) {
   }
 
   return (
-    <main className="mx-auto w-full max-w-4xl space-y-6 p-6">
+    <div className="mx-auto w-full max-w-4xl space-y-6 p-6">
       <PageBackHeader
         title="Edit Artisan"
         description={`Update details for ${karigar.name}.`}
@@ -59,6 +59,6 @@ export default async function EditKarigarPage({ params }: Props) {
         metals={metals}
         gstScheme={settings.gstScheme}
       />
-    </main>
+    </div>
   );
 }

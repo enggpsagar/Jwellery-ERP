@@ -12,7 +12,7 @@ export default async function NewStorePage() {
   const plans = await getPlans({ activeOnly: true })
 
   return (
-    <main className="mx-auto w-full max-w-4xl space-y-6 p-6">
+    <div className="mx-auto w-full max-w-4xl space-y-6 p-6">
       <ResetFormWrapper
         header={{
           title: "Create Store",
@@ -23,6 +23,6 @@ export default async function NewStorePage() {
       >
         <CreateStoreForm plans={plans} />
       </ResetFormWrapper>
-    </main>
+    </div>
   )
 }

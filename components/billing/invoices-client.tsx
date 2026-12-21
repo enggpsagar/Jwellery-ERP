@@ -59,7 +59,7 @@ export function InvoicesClient({ invoices, locations, pagination }: InvoicesClie
   }, [invoices])
 
   return (
-    <main className="space-y-6 p-6">
+    <div className="space-y-6 p-6">
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 className="text-2xl font-semibold">Billing</h1>
@@ -114,6 +114,6 @@ export function InvoicesClient({ invoices, locations, pagination }: InvoicesClie
           <InvoiceDetailPanel invoiceId={recordDialog.openId} locations={locations} />
         </RecordDetailDialog>
       </div>
-    </main>
+    </div>
   )
 }

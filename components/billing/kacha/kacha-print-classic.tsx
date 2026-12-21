@@ -57,7 +57,7 @@ export function KachaPrintClassic({ kachaInvoice, settings, exchange }: KachaPri
   const subtotal = kachaInvoice.subtotal + kachaInvoice.makingCharges + kachaInvoice.stoneCharges
 
   return (
-    <main className="mx-auto max-w-3xl space-y-4 bg-white p-6 text-[13px] text-slate-900 print:max-w-none print:w-full print:p-0 print:text-[10px]">
+    <div className="mx-auto max-w-3xl space-y-4 bg-white p-6 text-[13px] text-slate-900 print:max-w-none print:w-full print:p-0 print:text-[10px]">
       {/* Forces background colors (violet bar, table header, Total row) to
           print by default — see Invoice's identical rule for why this is
           necessary rather than cosmetic. */}
@@ -273,6 +273,6 @@ export function KachaPrintClassic({ kachaInvoice, settings, exchange }: KachaPri
 
         <div className="h-2 bg-gradient-to-r from-indigo-600 to-slate-900" />
       </div>
-    </main>
+    </div>
   )
 }

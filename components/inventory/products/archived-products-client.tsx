@@ -75,7 +75,7 @@ export function ArchivedProductsClient({
   }
 
   return (
-    <main className="space-y-6 p-6">
+    <div className="space-y-6 p-6">
       <PageBackHeader
         title="Archived Products"
         description="Products removed from the active catalogue. Reactivating one makes it available in Products again."
@@ -134,6 +134,6 @@ export function ArchivedProductsClient({
           <ArchivedProductDetailPanel productId={recordDialog.openId} canEdit={canEdit} refreshToken={detailRefreshToken} />
         </RecordDetailDialog>
       </div>
-    </main>
+    </div>
   )
 }

@@ -85,7 +85,7 @@ export function PurchasesClient({ purchases, groups, view, locations, pagination
   }, [purchases])
 
   return (
-    <main className="space-y-6 p-6">
+    <div className="space-y-6 p-6">
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 className="text-2xl font-semibold">Purchases</h1>
@@ -179,6 +179,6 @@ export function PurchasesClient({ purchases, groups, view, locations, pagination
           <SupplierPurchasePanel group={groups?.find((group) => group.vendor.id === partyDialog.openId) ?? null} />
         </RecordDetailDialog>
       </div>
-    </main>
+    </div>
   )
 }

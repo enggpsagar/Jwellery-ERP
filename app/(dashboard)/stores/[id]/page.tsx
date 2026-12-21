@@ -50,7 +50,7 @@ export default async function StoreDetailPage({ params }: StoreDetailPageProps) 
   if (!overview) notFound()
 
   return (
-    <main className="space-y-6 p-6">
+    <div className="space-y-6 p-6">
       <div className="space-y-3">
         <Link
           href="/stores"
@@ -83,6 +83,6 @@ export default async function StoreDetailPage({ params }: StoreDetailPageProps) 
       </div>
 
       <StoreDetailContent overview={overview} history={history} />
-    </main>
+    </div>
   )
 }

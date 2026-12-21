@@ -68,7 +68,7 @@ function Notice({
   action?: { href: string; label: string }
 }) {
   return (
-    <main className="mx-auto w-full max-w-lg p-4 sm:p-6">
+    <div className="mx-auto w-full max-w-lg p-4 sm:p-6">
       <Card>
         <CardContent className="flex flex-col items-center gap-4 p-8 text-center">
           {icon}
@@ -85,7 +85,7 @@ function Notice({
           ) : null}
         </CardContent>
       </Card>
-    </main>
+    </div>
   )
 }
 
@@ -207,7 +207,7 @@ export default async function QuickSalePage({
   const stockPageReachable = (await getEffectiveStoreId()) === storeId
 
   return (
-    <main className="mx-auto w-full max-w-lg space-y-4 p-4 sm:p-6">
+    <div className="mx-auto w-full max-w-lg space-y-4 p-4 sm:p-6">
       {/* A scan arrives with no history behind it — the phone opened this URL
           cold, so there is nothing to go "back" to. The trail says where the
           piece sits and gives a way into the app from a standing start. */}
@@ -255,6 +255,6 @@ export default async function QuickSalePage({
       <Suspense fallback={null}>
         <QuickSaleForm target={target} customers={customers} token={token} />
       </Suspense>
-    </main>
+    </div>
   )
 }

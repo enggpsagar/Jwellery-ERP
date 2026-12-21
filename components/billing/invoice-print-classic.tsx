@@ -116,7 +116,7 @@ export function InvoicePrintClassic({ invoice, settings, exchange }: InvoicePrin
   const subtotal = invoice.subtotal + invoice.makingCharges + invoice.stoneCharges
 
   return (
-    <main className="mx-auto max-w-3xl space-y-4 bg-white p-6 text-[13px] text-slate-900 print:max-w-none print:w-full print:p-0 print:text-[10px]">
+    <div className="mx-auto max-w-3xl space-y-4 bg-white p-6 text-[13px] text-slate-900 print:max-w-none print:w-full print:p-0 print:text-[10px]">
       {/* Without this, Chrome/Edge/Firefox all default the print dialog's
           own "Background graphics" toggle to OFF, silently dropping every
           background color on this page (the violet header, table header,
@@ -447,6 +447,6 @@ export function InvoicePrintClassic({ invoice, settings, exchange }: InvoicePrin
       </div>
 
       <p className="text-center text-[9px] text-gray-500 print:text-[7px]">Generated with {APP_NAME}</p>
-    </main>
+    </div>
   )
 }

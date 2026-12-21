@@ -51,7 +51,7 @@ export default async function ConvertKachaToPakkaPage({ params }: Props) {
   const customer = kachaInvoice.customer ? await getCustomerById(kachaInvoice.customer.id) : null
 
   return (
-    <main className="space-y-6 p-6">
+    <div className="space-y-6 p-6">
       <PageBackHeader
         title={`Convert ${kachaInvoice.slipNumber} to Tax Invoice`}
         description="Add GST details to issue a formal tax invoice for this sale."
@@ -68,6 +68,6 @@ export default async function ConvertKachaToPakkaPage({ params }: Props) {
         storeState={businessSettings.state || null}
         customerState={customer?.state || null}
       />
-    </main>
+    </div>
   )
 }

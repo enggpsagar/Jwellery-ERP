@@ -57,7 +57,7 @@ export default async function KachaBillingPage({ searchParams }: KachaBillingPag
   })
 
   return (
-    <main className="space-y-6 p-6">
+    <div className="space-y-6 p-6">
       <PageBackHeader
         title="Estimates"
         description="Informal, no-GST sale slips — convert to a Tax Invoice once paperwork is ready."
@@ -88,6 +88,6 @@ export default async function KachaBillingPage({ searchParams }: KachaBillingPag
           showPageSizeSelector
         />
       ) : null}
-    </main>
+    </div>
   )
 }

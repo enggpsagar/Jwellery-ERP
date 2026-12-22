@@ -193,6 +193,6 @@ export const config = {
   // to /login — an HTML page — so the logo rendered as a broken image.
   matcher: [
     "/",
-    "/((?!api|_next/static|_next/image|favicon.ico|apple-icon.png|icon.svg|icon-light-32x32.png|icon-dark-32x32.png|login|register|contact|faq).+)",
+    "/((?!api|_next/static|_next/image|favicon.ico|apple-icon.png|icon.svg|icon-light-32x32.png|icon-dark-32x32.png|icons/|sw.js|manifest.webmanifest|offline|login|register|contact|faq).+)",
   ],
 };

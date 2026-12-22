@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { UserRole } from "@prisma/client";
-import { Building2, Layers, MapPin, KeyRound, Percent, ShieldCheck, Mail, Tag, Scale } from "lucide-react";
+import { Building2, Layers, MapPin, KeyRound, Percent, ShieldCheck, Mail, Tag, Scale, WifiOff } from "lucide-react";
 
 type SettingsTab =
   | "business"
@@ -12,7 +12,8 @@ type SettingsTab =
   | "collaboration"
   | "reports"
   | "tags"
-  | "weights";
+  | "weights"
+  | "offline";
 
 type SettingsTabsProps = {
   active: SettingsTab;
@@ -46,11 +47,15 @@ const TABS: {
   { id: "tags", href: "/settings/tags", label: "QR & Barcode Tags", icon: Tag, tint: "#ca8a04" },
   { id: "weights", href: "/settings/weights", label: "Weights", icon: Scale, tint: "#0d9488" },
   { id: "reports", href: "/settings/reports", label: "Reports & Notifications", icon: Mail, tint: "#7c3aed" },
+  { id: "offline", href: "/settings/offline", label: "Offline billing", icon: WifiOff, tint: "#b45309" },
   { id: "collaboration", href: "/settings/collaboration", label: "Collaboration", icon: ShieldCheck, tint: "#be123c" },
 ];
 
 export function SettingsTabs({ active, role }: SettingsTabsProps) {
-  const visibleTabs = TABS.filter((tab) => tab.id !== "collaboration" || role === UserRole.ADMIN);
+  // Collaboration and Offline billing are the Store Owner's alone.
+  const visibleTabs = TABS.filter(
+    (tab) => (tab.id !== "collaboration" && tab.id !== "offline") || role === UserRole.ADMIN,
+  );
 
   return (
     <div className="flex flex-wrap gap-1 border-b">

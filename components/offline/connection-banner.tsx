@@ -8,6 +8,7 @@ import {
   probeConnection,
   useConnectionStatus,
 } from "@/lib/offline/connection"
+import { useOfflineDevice } from "@/components/offline/offline-device-provider"
 
 const PROBE_EVERY_MS = 10_000
 const BACK_ONLINE_SHOWN_MS = 4_000
@@ -23,6 +24,7 @@ const BACK_ONLINE_SHOWN_MS = 4_000
  */
 export function ConnectionBanner() {
   const status = useConnectionStatus()
+  const device = useOfflineDevice()
   const [showBackOnline, setShowBackOnline] = useState(false)
   const wasDown = useRef(false)
 
@@ -87,6 +89,17 @@ export function ConnectionBanner() {
         </strong>{" "}
         You can keep filling in an invoice, estimate or quotation. It is kept on this
         device, but nothing is saved to your books until the connection is back.
+        {device.registered && device.snapshotAt ? (
+          <>
+            {" "}
+            {/* A full page load on purpose: with no connection the service
+                worker answers it with the saved offline counter. */}
+            <a href="/offline" className="font-semibold underline underline-offset-2">
+              Open the offline counter
+            </a>{" "}
+            to look up stock, parties and rates.
+          </>
+        ) : null}
       </span>
     </div>
   )

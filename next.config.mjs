@@ -24,6 +24,19 @@ const nextConfig = {
   // Customer Exchange moved from /billing/old-gold to Purchases → From
   // Customers; keep old links and bookmarks (and a still-open tab's old
   // sidebar link) working. Not permanent, so browsers don't cache it.
+  // The service worker must never be cached by the browser or CDN, or a fixed
+  // sw.js would take days to reach installed PCs (see public/sw.js).
+  async headers() {
+    return [
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+        ],
+      },
+    ]
+  },
   async redirects() {
     return [{ source: "/billing/old-gold", destination: "/purchases/exchanges", permanent: false }]
   },

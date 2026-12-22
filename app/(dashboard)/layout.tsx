@@ -33,6 +33,7 @@ import { DEFAULT_WEIGHT_SETTINGS } from "@/lib/weight-calc";
 import { WeightSettingsProvider } from "@/components/providers/weight-settings-provider";
 import { ConnectionBanner } from "@/components/offline/connection-banner";
 import { FormDraftScopeProvider } from "@/components/offline/form-draft-scope";
+import { OfflineDeviceProvider } from "@/components/offline/offline-device-provider";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -380,6 +381,8 @@ export default async function DashboardLayout({
         {/* Which unsaved sale forms kept on this device belong to this user
             in this store (components/offline/use-form-autosave.tsx). */}
         <FormDraftScopeProvider userId={session.user.id} storeId={activeStoreId}>
+        {/* Keeps the main billing PC's local copy fresh; inert elsewhere. */}
+        <OfflineDeviceProvider storeId={activeStoreId}>
         <SidebarProvider side={sidebarSide}>
           {/* DOM order, not just <Sidebar side=...>, is what actually moves
               the sidebar to the right — see sidebarSide's own comment above. */}
@@ -395,6 +398,7 @@ export default async function DashboardLayout({
             </>
           )}
         </SidebarProvider>
+        </OfflineDeviceProvider>
         </FormDraftScopeProvider>
         </WeightSettingsProvider>
       </SessionProvider>

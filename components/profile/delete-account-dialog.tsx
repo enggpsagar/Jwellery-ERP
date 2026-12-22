@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { clearAllFormDrafts } from "@/lib/offline/form-drafts";
+import { clearOfflineSnapshots } from "@/lib/offline/offline-store";
 import { toast } from "sonner";
 
 import {
@@ -37,6 +38,7 @@ export function DeleteAccountDialog() {
 
       toast.success("Account deleted.");
       clearAllFormDrafts();
+      await clearOfflineSnapshots();
       await signOut({ callbackUrl: "/login" });
     } catch {
       toast.error("Unable to delete account.");

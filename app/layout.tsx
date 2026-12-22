@@ -18,6 +18,7 @@ import Script from "next/script";
 
 import { cn } from "@/lib/utils";
 import { ToastProvider } from "@/components/providers/toast-provider";
+import { ServiceWorkerRegister } from "@/components/offline/service-worker-register";
 import { NumberInputWheelGuard } from "@/components/providers/number-input-wheel-guard";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { APP_NAME } from "@/lib/constants/app";
@@ -143,6 +144,7 @@ export default function RootLayout({
             per request on the server instead of being served from the CDN. */}
         <TooltipProvider>
           <ToastProvider>{children}</ToastProvider>
+          <ServiceWorkerRegister />
         </TooltipProvider>
       </body>
     </html>

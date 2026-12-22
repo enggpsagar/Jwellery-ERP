@@ -31,6 +31,8 @@ import { getSellingRateGroups, getLastSellingRateUpdate } from "@/lib/selling-ra
 import { getCachedWeightSettings } from "@/lib/weight-settings.server";
 import { DEFAULT_WEIGHT_SETTINGS } from "@/lib/weight-calc";
 import { WeightSettingsProvider } from "@/components/providers/weight-settings-provider";
+import { ConnectionBanner } from "@/components/offline/connection-banner";
+import { FormDraftScopeProvider } from "@/components/offline/form-draft-scope";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -326,6 +328,9 @@ export default async function DashboardLayout({
         canEditRates={activeRole === UserRole.ADMIN || activeRole === UserRole.SUPER_ADMIN}
       />
 
+      {/* No connection / connection back — see components/offline. */}
+      <ConnectionBanner />
+
       {/* bg-background, not a hardcoded slate — this is the one thing
           the whole page area actually shows a customized backgroundColor
           on; a fixed color here would make that Branding option
@@ -372,6 +377,9 @@ export default async function DashboardLayout({
       )}
       <SessionProvider session={session}>
         <WeightSettingsProvider value={weightSettings}>
+        {/* Which unsaved sale forms kept on this device belong to this user
+            in this store (components/offline/use-form-autosave.tsx). */}
+        <FormDraftScopeProvider userId={session.user.id} storeId={activeStoreId}>
         <SidebarProvider side={sidebarSide}>
           {/* DOM order, not just <Sidebar side=...>, is what actually moves
               the sidebar to the right — see sidebarSide's own comment above. */}
@@ -387,6 +395,7 @@ export default async function DashboardLayout({
             </>
           )}
         </SidebarProvider>
+        </FormDraftScopeProvider>
         </WeightSettingsProvider>
       </SessionProvider>
     </div>

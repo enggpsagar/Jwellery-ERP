@@ -2,6 +2,7 @@
 
 import { LogOut } from "lucide-react";
 import { signOut } from "next-auth/react";
+import { clearAllFormDrafts } from "@/lib/offline/form-drafts";
 
 import { Button } from "@/components/ui/button";
 
@@ -10,11 +11,12 @@ export function LogoutButton() {
     <Button
       variant="ghost"
       className="w-full justify-start"
-      onClick={() =>
+      onClick={() => {
+        clearAllFormDrafts();
         signOut({
           callbackUrl: "/login",
-        })
-      }
+        });
+      }}
     >
       <LogOut className="mr-2 h-4 w-4" />
       Logout

@@ -57,6 +57,7 @@ No real secrets are used, and nothing talks to the shared Neon database —
 | `user-guide.spec.ts` | The owner opens the User Guide from the account menu; its section links, tables, nested lists and bold text render; an artisan is sent to My Jobs |
 | `metal-refund.spec.ts` | The owner accepts a return after the window, refunded as fine gold grams less making, GST and 2% weight; the gold balance is set off as money and the rest handed over; a store-credit return still refunds the full value; staff can't return late |
 | `weight-settings.spec.ts` | Settings › Weights: each option's effect on Add Stock and invoice lines, wastage default copied and editable, rounding, confirmation counts, recalculation changes fine but not issued invoices' net/amount, and another store stays untouched |
+| `offline.spec.ts` | No connection: banner shows, Create Invoice keeps the whole form and writes nothing; a lost request says it may have saved; banner clears and the save works once; an unsaved invoice / estimate / quotation is offered back after a reload; Discard and Reset forget it |
 | `icon-tooltips.spec.ts` | Hovering row / settings / sidebar / dialog icons shows their tooltip; a crawl of 8 main pages fails on any unlabelled icon-only control |
 | `search-focus.spec.ts` | Header search, stock picker and the list search on Products / Stock / Parties / Artisans / Invoices keep the cursor while typing and through the reload |
 | `igi-search.spec.ts` | Products and Stock are found by a partial IGI / certificate number |

@@ -14,6 +14,8 @@ import { getCustomerAvailableCredit } from "@/lib/actions/payments-actions"
 import { checkPromotionCode } from "@/lib/actions/promotion-redeem-actions"
 import { computePromotion, describePromotion, type PromotionConfig, type PromotionLine } from "@/lib/promotions"
 import { useToast } from "@/components/providers/toast-provider"
+import { connectionMessages, withConnectionGuard } from "@/lib/offline/connection"
+import { FormDraftNotice, useFormAutosave } from "@/components/offline/use-form-autosave"
 import { ScanToAddPanel } from "@/components/billing/scan-to-add-panel"
 import { todayForDateInput } from "@/lib/date-input"
 import { playScanBeep } from "@/lib/scan-beep"
@@ -369,7 +371,32 @@ type InvoiceFormDraft = {
   invoiceDate: string
   dueDate: string
   notes: string
+  /** Customer Exchange lines (optional — drafts kept before 2026-12-22 lack them). */
+  oldGoldLines?: OldGoldLineDraft[]
+  oldGoldExcessMode?: OldGoldExcessModeValue
+  oldGoldPayoutMethod?: string
+  oldGoldPayoutReference?: string
 }
+
+/** Whether a draft holds anything worth keeping on the device. */
+function invoiceDraftHasContent(draft: InvoiceFormDraft) {
+  return Boolean(
+    draft.customerId ||
+      draft.items.some((item) => item.inventoryStockId || item.itemName || item.grossWeight || item.rate) ||
+      draft.paymentRows.some((row) => row.amount) ||
+      draft.oldGoldLines?.length,
+  )
+}
+
+/** "Rohit Sharma · 3 items" for the restore notice. */
+function describeInvoiceDraft(draft: InvoiceFormDraft, customers: CustomerOption[]) {
+  const party = customers.find((customer) => customer.id === draft.customerId)?.name
+  const lines = draft.items.filter((item) => item.inventoryStockId || item.itemName).length
+  const parts = [party, lines ? `${lines} item${lines === 1 ? "" : "s"}` : null].filter(Boolean)
+  return parts.length ? parts.join(" · ") : undefined
+}
+
+const INVOICE_CONNECTION_MESSAGES = connectionMessages("invoice", "the Billing list")
 
 const initialState: InvoiceFormState = { success: false, message: "" }
 
@@ -699,13 +726,22 @@ export function InvoiceForm({
   // button mid-edit would be a jarring rug-pull.
   const [showDeliveryPicker, setShowDeliveryPicker] = useState(Boolean(initialDeliveryState))
 
-  const [state, formAction, pending] = useActionState(
-    editInvoiceId ? updateInvoice.bind(null, editInvoiceId) : createInvoice,
-    initialState,
+  // A lost connection comes back as a failed state, not an exception that
+  // would swap the whole form for the error page (lib/offline/connection.ts).
+  const guardedAction = useMemo(
+    () =>
+      withConnectionGuard(
+        editInvoiceId ? updateInvoice.bind(null, editInvoiceId) : createInvoice,
+        (message, previous: InvoiceFormState) => ({ ...previous, success: false, message, invoiceId: undefined }),
+        INVOICE_CONNECTION_MESSAGES,
+      ),
+    [editInvoiceId],
   )
+  const [state, formAction, pending] = useActionState(guardedAction, initialState)
 
   useEffect(() => {
     if (state.success && state.invoiceId) {
+      autosave.clear()
       toast.success(state.message || (editInvoiceId ? "Invoice updated" : "Invoice created"))
       router.push(`/billing/${state.invoiceId}`)
     } else if (!state.success && state.message) {
@@ -724,10 +760,10 @@ export function InvoiceForm({
    * Invoice Date, Due Date and Notes are uncontrolled inputs, so they are
    * read off the form element rather than from state.
    */
-  const saveDraft = () => {
+  const buildDraft = (): InvoiceFormDraft => {
     const formData = formRef.current ? new FormData(formRef.current) : null
 
-    const draft: InvoiceFormDraft = {
+    return {
       customerId,
       items,
       expandedKeys: Array.from(expandedKeys),
@@ -740,7 +776,15 @@ export function InvoiceForm({
       invoiceDate: formData ? String(formData.get("invoiceDate") ?? "") : "",
       dueDate: formData ? String(formData.get("dueDate") ?? "") : "",
       notes: formData ? String(formData.get("notes") ?? "") : "",
+      oldGoldLines,
+      oldGoldExcessMode,
+      oldGoldPayoutMethod,
+      oldGoldPayoutReference,
     }
+  }
+
+  const saveDraft = () => {
+    const draft = buildDraft()
 
     try {
       sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
@@ -748,6 +792,37 @@ export function InvoiceForm({
       // A full or blocked sessionStorage shouldn't stop the user getting to
       // the create page — they just lose the draft, same as before.
     }
+  }
+
+  // Keeps this invoice on the device while it's typed, so a dropped
+  // connection or a closed tab doesn't lose it (create flow only).
+  const autosave = useFormAutosave<InvoiceFormDraft>({
+    formName: "invoice",
+    enabled: !editInvoiceId && !replacesId,
+    formRef,
+    build: buildDraft,
+    hasContent: invoiceDraftHasContent,
+    watch: [
+      customerId,
+      items,
+      locationId,
+      deliveryState,
+      deliveryStateCode,
+      discount,
+      roundOffOverride,
+      paymentRows,
+      oldGoldLines,
+      oldGoldExcessMode,
+      oldGoldPayoutMethod,
+      oldGoldPayoutReference,
+    ],
+  })
+
+  const restoreKeptDraft = () => {
+    const draft = autosave.takeOffer()
+    if (!draft) return
+    applyDraft(draft)
+    toast.success("Unsaved invoice restored")
   }
 
   const updateItem = (key: string, patch: Partial<LineItem>) => {
@@ -1187,6 +1262,66 @@ export function InvoiceForm({
     )
   }, [metalPuritiesCache])
 
+  /**
+   * Puts a kept draft back into the form — the one restore used both for the
+   * "create a new party" round trip (sessionStorage) and for an unsaved
+   * invoice kept on this device (useFormAutosave, localStorage).
+   */
+  const applyDraft = (draft: InvoiceFormDraft, newCustomerId?: string | null) => {
+    setCustomerId(newCustomerId || draft.customerId || "")
+    if (draft.items && draft.items.length) setItems(draft.items)
+    setExpandedKeys(new Set(draft.expandedKeys ?? []))
+    setLocationId(draft.locationId ?? "")
+    setDeliveryState(draft.deliveryState ?? "")
+    setDeliveryStateCode(draft.deliveryStateCode ?? "")
+    if (draft.deliveryState) setShowDeliveryPicker(true)
+    setDiscount(draft.discount ?? 0)
+    setRoundOffOverride(draft.roundOffOverride ?? null)
+    setPaymentRows(draft.paymentRows ?? [])
+
+    // The Purity dropdown for a restored line only has options once its
+    // metal's purities are loaded — the mount effect just above already
+    // ran (empty-handed, against the form's original blank row) before
+    // this restore replaced `items`.
+    for (const item of draft.items ?? []) {
+      if (item.metalTypeId) ensureMetalPurities(item.metalTypeId)
+      if (item.categoryId) ensureCategoryTypes(item.categoryId)
+    }
+
+    if (formRef.current) {
+      const invoiceDateInput = formRef.current.elements.namedItem(
+        "invoiceDate",
+      ) as HTMLInputElement | null
+      if (invoiceDateInput && draft.invoiceDate) invoiceDateInput.value = draft.invoiceDate
+
+      const dueDateInput = formRef.current.elements.namedItem(
+        "dueDate",
+      ) as HTMLInputElement | null
+      if (dueDateInput && draft.dueDate) dueDateInput.value = draft.dueDate
+
+      const notesInput = formRef.current.elements.namedItem(
+        "notes",
+      ) as HTMLTextAreaElement | null
+      if (notesInput && draft.notes) notesInput.value = draft.notes
+    }
+
+    // CustomerSelect/LocationSelect both seed their selection from
+    // `defaultValue` into internal state, so a restored value only shows
+    // once they remount.
+    setCustomerSelectKey((key) => key + 1)
+    setLocationSelectKey((key) => key + 1)
+
+    if (draft.oldGoldLines?.length) {
+      setOldGoldLines(draft.oldGoldLines)
+      for (const line of draft.oldGoldLines) {
+        if (line.metalTypeId) ensureMetalPurities(line.metalTypeId)
+      }
+    }
+    if (draft.oldGoldExcessMode) setOldGoldExcessMode(draft.oldGoldExcessMode)
+    setOldGoldPayoutMethod(draft.oldGoldPayoutMethod ?? "")
+    setOldGoldPayoutReference(draft.oldGoldPayoutReference ?? "")
+  }
+
   // Restore-on-return. Runs once: reads any parked draft (see saveDraft
   // above), then selects the party that was just created. Deliberately not
   // dependent on searchParams — re-running after the URL is cleaned would
@@ -1217,49 +1352,8 @@ export function InvoiceForm({
     }
 
     if (draft) {
-      setCustomerId(newCustomerId || draft.customerId || "")
-      if (draft.items && draft.items.length) setItems(draft.items)
-      setExpandedKeys(new Set(draft.expandedKeys ?? []))
-      setLocationId(draft.locationId ?? "")
-      setDeliveryState(draft.deliveryState ?? "")
-      setDeliveryStateCode(draft.deliveryStateCode ?? "")
-      if (draft.deliveryState) setShowDeliveryPicker(true)
-      setDiscount(draft.discount ?? 0)
-      setRoundOffOverride(draft.roundOffOverride ?? null)
-      setPaymentRows(draft.paymentRows ?? [])
-
-      // The Purity dropdown for a restored line only has options once its
-      // metal's purities are loaded — the mount effect just above already
-      // ran (empty-handed, against the form's original blank row) before
-      // this restore replaced `items`.
-      for (const item of draft.items ?? []) {
-        if (item.metalTypeId) ensureMetalPurities(item.metalTypeId)
-        if (item.categoryId) ensureCategoryTypes(item.categoryId)
-      }
-
-      if (formRef.current) {
-        const invoiceDateInput = formRef.current.elements.namedItem(
-          "invoiceDate",
-        ) as HTMLInputElement | null
-        if (invoiceDateInput && draft.invoiceDate) invoiceDateInput.value = draft.invoiceDate
-
-        const dueDateInput = formRef.current.elements.namedItem(
-          "dueDate",
-        ) as HTMLInputElement | null
-        if (dueDateInput && draft.dueDate) dueDateInput.value = draft.dueDate
-
-        const notesInput = formRef.current.elements.namedItem(
-          "notes",
-        ) as HTMLTextAreaElement | null
-        if (notesInput && draft.notes) notesInput.value = draft.notes
-      }
-
-      // CustomerSelect/LocationSelect both seed their selection from
-      // `defaultValue` into internal state, so a restored value only shows
-      // once they remount.
-      setCustomerSelectKey((key) => key + 1)
-      setLocationSelectKey((key) => key + 1)
-
+      autosave.suppressOffer()
+      applyDraft(draft, newCustomerId)
       toast.success("Picked up where you left off")
     } else if (newCustomerId) {
       setCustomerId(newCustomerId)
@@ -1755,6 +1849,16 @@ export function InvoiceForm({
       <input type="hidden" name="paidAmount" value={paidAmount} />
       <input type="hidden" name="paymentsJson" value={paymentsJson} />
       {replacesId && <input type="hidden" name="replacesId" value={replacesId} />}
+
+      {autosave.offer && (
+        <FormDraftNotice
+          savedAt={autosave.offer.savedAt}
+          documentLabel="invoice"
+          details={describeInvoiceDraft(autosave.offer.data, customers)}
+          onRestore={restoreKeptDraft}
+          onDiscard={autosave.discardOffer}
+        />
+      )}
 
       {replacesInvoiceNumber && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">

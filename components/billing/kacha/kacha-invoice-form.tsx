@@ -14,6 +14,8 @@ import {
 } from "@/lib/actions/kacha-invoice-actions"
 import { computeRoundOff } from "@/lib/round-off"
 import { useToast } from "@/components/providers/toast-provider"
+import { connectionMessages, withConnectionGuard } from "@/lib/offline/connection"
+import { FormDraftNotice, useFormAutosave } from "@/components/offline/use-form-autosave"
 import { cn } from "@/lib/utils"
 import { LOT_EPSILON, type LotMeasure, type LotWeights } from "@/lib/inventory/weight-lot"
 import {
@@ -259,7 +261,32 @@ type KachaInvoiceDraft = {
   paymentRows: PaymentMethodValue[]
   invoiceDate: string
   notes: string
+  /** Customer Exchange lines (optional — drafts kept before 2026-12-22 lack them). */
+  oldGoldLines?: OldGoldLineDraft[]
+  oldGoldExcessMode?: OldGoldExcessModeValue
+  oldGoldPayoutMethod?: string
+  oldGoldPayoutReference?: string
 }
+
+/** Whether a draft holds anything worth keeping on the device. */
+function kachaDraftHasContent(draft: KachaInvoiceDraft) {
+  return Boolean(
+    draft.customerId ||
+      draft.items.some((item) => item.inventoryStockId || item.itemName || item.grossWeight || item.rate) ||
+      draft.paymentRows.some((row) => row.amount) ||
+      draft.oldGoldLines?.length,
+  )
+}
+
+/** "Rohit Sharma · 3 items" for the restore notice. */
+function describeKachaDraft(draft: KachaInvoiceDraft, customers: CustomerOption[]) {
+  const party = customers.find((customer) => customer.id === draft.customerId)?.name
+  const lines = draft.items.filter((item) => item.inventoryStockId || item.itemName).length
+  const parts = [party, lines ? `${lines} item${lines === 1 ? "" : "s"}` : null].filter(Boolean)
+  return parts.length ? parts.join(" · ") : undefined
+}
+
+const KACHA_CONNECTION_MESSAGES = connectionMessages("estimate", "the Estimates list")
 
 type KachaInvoiceFormProps = {
   /** For a multi-part piece's per-row "GST if billed" rate — a slip charges
@@ -417,13 +444,28 @@ export function KachaInvoiceForm({
   const [oldGoldPayoutMethod, setOldGoldPayoutMethod] = useState("")
   const [oldGoldPayoutReference, setOldGoldPayoutReference] = useState("")
 
-  const [state, formAction, pending] = useActionState(
-    createKachaInvoice,
-    initialState,
+  // A lost connection comes back as a failed state, not an exception that
+  // would swap the whole form for the error page (lib/offline/connection.ts).
+  const guardedAction = useMemo(
+    () =>
+      withConnectionGuard(
+        createKachaInvoice,
+        (message, previous: KachaInvoiceFormState) => ({
+          ...previous,
+          success: false,
+          message,
+          kachaInvoiceId: undefined,
+          invoiceId: undefined,
+        }),
+        KACHA_CONNECTION_MESSAGES,
+      ),
+    [],
   )
+  const [state, formAction, pending] = useActionState(guardedAction, initialState)
 
   useEffect(() => {
     if (state.success && state.kachaInvoiceId) {
+      autosave.clear()
       toast.success(state.message || "Estimate created")
       router.push(`/billing/kacha/${state.kachaInvoiceId}`)
     } else if (!state.success && state.message) {
@@ -441,10 +483,10 @@ export function KachaInvoiceForm({
    * Slip Date and Notes are uncontrolled inputs, so they are read off the
    * form element rather than from state.
    */
-  const saveDraft = () => {
+  const buildDraft = (): KachaInvoiceDraft => {
     const formData = formRef.current ? new FormData(formRef.current) : null
 
-    const draft: KachaInvoiceDraft = {
+    return {
       customerId,
       locationId,
       items,
@@ -452,7 +494,15 @@ export function KachaInvoiceForm({
       paymentRows,
       invoiceDate: formData ? String(formData.get("invoiceDate") ?? "") : "",
       notes: formData ? String(formData.get("notes") ?? "") : "",
+      oldGoldLines,
+      oldGoldExcessMode,
+      oldGoldPayoutMethod,
+      oldGoldPayoutReference,
     }
+  }
+
+  const saveDraft = () => {
+    const draft = buildDraft()
 
     try {
       sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
@@ -460,6 +510,88 @@ export function KachaInvoiceForm({
       // A full or blocked sessionStorage shouldn't stop the user getting to
       // the create page — they just lose the draft, same as before.
     }
+  }
+
+  /**
+   * Puts a kept draft back into the form — used for the "create a new party"
+   * round trip (sessionStorage) and for an unsaved estimate kept on this
+   * device (useFormAutosave, localStorage).
+   */
+  const applyDraft = (draft: KachaInvoiceDraft, newCustomerId?: string | null) => {
+    setCustomerId(newCustomerId || draft.customerId || "")
+    // A draft parked before multi-part lines existed has neither field.
+    const restoredItems = draft.items && draft.items.length
+      ? draft.items.map((item) => ({ ...item, multiPart: item.multiPart ?? false, components: item.components ?? [] }))
+      : [emptyLineItem()]
+    setItems(restoredItems)
+    setLocationId(draft.locationId ?? "")
+    setDiscount(draft.discount ?? 0)
+    setPaymentRows(draft.paymentRows ?? [])
+
+    // Purity options for each restored line's metal need loading too — a
+    // line restored with a metalTypeId already picked would otherwise show
+    // an empty Purity dropdown despite purityLabel being set, until
+    // something else happens to trigger a fetch. Same fix as
+    // receive-items-form.tsx's own restore effect.
+    const uniqueMetalTypeIds = Array.from(
+      new Set(restoredItems.map((item) => item.metalTypeId).filter(Boolean)),
+    )
+    for (const id of uniqueMetalTypeIds) ensureMetalPurities(id)
+
+    if (formRef.current) {
+      const invoiceDateInput = formRef.current.elements.namedItem(
+        "invoiceDate",
+      ) as HTMLInputElement | null
+      if (invoiceDateInput && draft.invoiceDate) invoiceDateInput.value = draft.invoiceDate
+
+      const notesInput = formRef.current.elements.namedItem(
+        "notes",
+      ) as HTMLTextAreaElement | null
+      if (notesInput && draft.notes) notesInput.value = draft.notes
+    }
+
+    // Both pickers seed their selection from `defaultValue` into internal
+    // state, so a restored value only shows once they remount.
+    setCustomerSelectKey((key) => key + 1)
+    setLocationSelectKey((key) => key + 1)
+
+    if (draft.oldGoldLines?.length) {
+      setOldGoldLines(draft.oldGoldLines)
+      for (const line of draft.oldGoldLines) {
+        if (line.metalTypeId) ensureMetalPurities(line.metalTypeId)
+      }
+    }
+    if (draft.oldGoldExcessMode) setOldGoldExcessMode(draft.oldGoldExcessMode)
+    setOldGoldPayoutMethod(draft.oldGoldPayoutMethod ?? "")
+    setOldGoldPayoutReference(draft.oldGoldPayoutReference ?? "")
+  }
+
+  // Keeps this estimate on the device while it's typed, so a dropped
+  // connection or a closed tab doesn't lose it.
+  const autosave = useFormAutosave<KachaInvoiceDraft>({
+    formName: "estimate",
+    enabled: true,
+    formRef,
+    build: buildDraft,
+    hasContent: kachaDraftHasContent,
+    watch: [
+      customerId,
+      locationId,
+      items,
+      discount,
+      paymentRows,
+      oldGoldLines,
+      oldGoldExcessMode,
+      oldGoldPayoutMethod,
+      oldGoldPayoutReference,
+    ],
+  })
+
+  const restoreKeptDraft = () => {
+    const draft = autosave.takeOffer()
+    if (!draft) return
+    applyDraft(draft)
+    toast.success("Unsaved estimate restored")
   }
 
   // Restore-on-return. Runs once: reads any parked draft, then selects the
@@ -492,42 +624,8 @@ export function KachaInvoiceForm({
     }
 
     if (draft) {
-      setCustomerId(newCustomerId || draft.customerId || "")
-      // A draft parked before multi-part lines existed has neither field.
-      const restoredItems = draft.items && draft.items.length
-        ? draft.items.map((item) => ({ ...item, multiPart: item.multiPart ?? false, components: item.components ?? [] }))
-        : [emptyLineItem()]
-      setItems(restoredItems)
-      setLocationId(draft.locationId ?? "")
-      setDiscount(draft.discount ?? 0)
-      setPaymentRows(draft.paymentRows ?? [])
-
-      // Purity options for each restored line's metal need loading too — a
-      // line restored with a metalTypeId already picked would otherwise show
-      // an empty Purity dropdown despite purityLabel being set, until
-      // something else happens to trigger a fetch. Same fix as
-      // receive-items-form.tsx's own restore effect.
-      const uniqueMetalTypeIds = Array.from(
-        new Set(restoredItems.map((item) => item.metalTypeId).filter(Boolean)),
-      )
-      for (const id of uniqueMetalTypeIds) ensureMetalPurities(id)
-
-      if (formRef.current) {
-        const invoiceDateInput = formRef.current.elements.namedItem(
-          "invoiceDate",
-        ) as HTMLInputElement | null
-        if (invoiceDateInput && draft.invoiceDate) invoiceDateInput.value = draft.invoiceDate
-
-        const notesInput = formRef.current.elements.namedItem(
-          "notes",
-        ) as HTMLTextAreaElement | null
-        if (notesInput && draft.notes) notesInput.value = draft.notes
-      }
-
-      // Both pickers seed their selection from `defaultValue` into internal
-      // state, so a restored value only shows once they remount.
-      setCustomerSelectKey((key) => key + 1)
-      setLocationSelectKey((key) => key + 1)
+      autosave.suppressOffer()
+      applyDraft(draft, newCustomerId)
 
       toast.success("Picked up where you left off")
     } else if (newCustomerId) {
@@ -1028,6 +1126,16 @@ export function KachaInvoiceForm({
       <input type="hidden" name="itemsJson" value={itemsJson} />
       <input type="hidden" name="discount" value={discount} />
       <input type="hidden" name="paidAmount" value={paidAmount} />
+
+      {autosave.offer && (
+        <FormDraftNotice
+          savedAt={autosave.offer.savedAt}
+          documentLabel="estimate"
+          details={describeKachaDraft(autosave.offer.data, customers)}
+          onRestore={restoreKeptDraft}
+          onDiscard={autosave.discardOffer}
+        />
+      )}
       <input type="hidden" name="paymentsJson" value={paymentsJson} />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

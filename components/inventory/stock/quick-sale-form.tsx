@@ -20,6 +20,7 @@ import {
   type QuickSaleTarget,
 } from "@/lib/actions/quick-sale-actions"
 import { useToast } from "@/components/providers/toast-provider"
+import { connectionMessages, withConnectionGuard } from "@/lib/offline/connection"
 import { Button } from "@/components/ui/button"
 import { Loader } from "@/components/ui/loader"
 import { Card, CardContent } from "@/components/ui/card"
@@ -31,6 +32,14 @@ import {
 } from "@/components/customers/customer-select"
 
 const initialState: QuickSaleState = { success: false, message: "" }
+
+// A lost connection comes back as a failed state instead of an exception
+// that would swap the sale screen for the error page (lib/offline/connection.ts).
+const guardedCompleteQuickSale = withConnectionGuard(
+  completeQuickSale,
+  (message, previous: QuickSaleState) => ({ ...previous, success: false, message, invoiceId: undefined }),
+  connectionMessages("sale", "the Billing list"),
+)
 
 const PURITY_LABELS: Record<string, string> = {
   GOLD_18K: "18K",
@@ -119,7 +128,7 @@ export function QuickSaleForm({
 }) {
   const wf = useWeightFormat()
   const [state, formAction, pending] = useActionState(
-    completeQuickSale,
+    guardedCompleteQuickSale,
     initialState,
   )
   const pathname = usePathname()

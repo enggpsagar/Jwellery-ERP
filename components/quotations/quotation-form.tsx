@@ -20,6 +20,8 @@ import {
   lotProblem as sharedLotProblem,
 } from "@/lib/inventory/sale-form-lots"
 import { useToast } from "@/components/providers/toast-provider"
+import { connectionMessages, withConnectionGuard } from "@/lib/offline/connection"
+import { FormDraftNotice, useFormAutosave } from "@/components/offline/use-form-autosave"
 import { computeGst } from "@/lib/gst"
 import { computeRoundOff } from "@/lib/round-off"
 import { GstSchemeBadge } from "@/components/shared/gst-scheme-badge"
@@ -242,6 +244,25 @@ type QuotationDraft = {
   exchangeLines?: OldGoldLineDraft[]
 }
 
+/** Whether a draft holds anything worth keeping on the device. */
+function quotationDraftHasContent(draft: QuotationDraft) {
+  return Boolean(
+    draft.customerId ||
+      draft.items.some((item) => item.inventoryStockId || item.itemName || item.grossWeight || item.rate) ||
+      draft.exchangeLines?.length,
+  )
+}
+
+/** "Rohit Sharma · 3 items" for the restore notice. */
+function describeQuotationDraft(draft: QuotationDraft, customers: { id: string; name: string }[]) {
+  const party = customers.find((customer) => customer.id === draft.customerId)?.name
+  const lines = draft.items.filter((item) => item.inventoryStockId || item.itemName).length
+  const parts = [party, lines ? `${lines} item${lines === 1 ? "" : "s"}` : null].filter(Boolean)
+  return parts.length ? parts.join(" · ") : undefined
+}
+
+const QUOTATION_CONNECTION_MESSAGES = connectionMessages("quotation", "the Quotations list")
+
 type LocationOption = {
   id: string
   name: string
@@ -428,13 +449,28 @@ export function QuotationForm({
 
   const selectedCustomer = customers.find((customer) => customer.id === customerId)
 
-  const [state, formAction, pending] = useActionState(
-    createQuotation,
-    initialState,
+  // A lost connection comes back as a failed state, not an exception that
+  // would swap the whole form for the error page (lib/offline/connection.ts).
+  const guardedAction = useMemo(
+    () =>
+      withConnectionGuard(
+        createQuotation,
+        (message, previous: QuotationFormState) => ({
+          ...previous,
+          success: false,
+          message,
+          quotationId: undefined,
+          invoiceId: undefined,
+        }),
+        QUOTATION_CONNECTION_MESSAGES,
+      ),
+    [],
   )
+  const [state, formAction, pending] = useActionState(guardedAction, initialState)
 
   useEffect(() => {
     if (state.success && state.quotationId) {
+      autosave.clear()
       toast.success(state.message || "Quotation created")
       router.push(`/quotations/${state.quotationId}`)
     } else if (!state.success && state.message) {
@@ -452,10 +488,10 @@ export function QuotationForm({
    * Quotation Date, Valid Until and Notes are uncontrolled inputs, so they
    * are read off the form element rather than from state.
    */
-  const saveDraft = () => {
+  const buildDraft = (): QuotationDraft => {
     const formData = formRef.current ? new FormData(formRef.current) : null
 
-    const draft: QuotationDraft = {
+    return {
       customerId,
       locationId,
       items,
@@ -466,6 +502,10 @@ export function QuotationForm({
       notes: formData ? String(formData.get("notes") ?? "") : "",
       exchangeLines,
     }
+  }
+
+  const saveDraft = () => {
+    const draft = buildDraft()
 
     try {
       sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
@@ -473,6 +513,74 @@ export function QuotationForm({
       // A full or blocked sessionStorage shouldn't stop the user getting to
       // the create page — they just lose the draft, same as before.
     }
+  }
+
+  /**
+   * Puts a kept draft back into the form — used for the "create a new party"
+   * round trip (sessionStorage) and for an unsaved quotation kept on this
+   * device (useFormAutosave, localStorage).
+   */
+  const applyDraft = (draft: QuotationDraft, newCustomerId?: string | null) => {
+    const nextItems = draft.items && draft.items.length ? draft.items : [emptyLineItem()]
+
+    setCustomerId(newCustomerId || draft.customerId || "")
+    setItems(nextItems)
+    setLocationId(draft.locationId ?? "")
+    setDiscount(draft.discount ?? 0)
+    if (draft.exchangeLines?.length) setExchangeLines(draft.exchangeLines)
+    if (draft.gstRateId) setGstRateId(draft.gstRateId)
+
+    if (formRef.current) {
+      const quotationDateInput = formRef.current.elements.namedItem(
+        "quotationDate",
+      ) as HTMLInputElement | null
+      if (quotationDateInput && draft.quotationDate) quotationDateInput.value = draft.quotationDate
+
+      const validUntilInput = formRef.current.elements.namedItem(
+        "validUntil",
+      ) as HTMLInputElement | null
+      if (validUntilInput && draft.validUntil) validUntilInput.value = draft.validUntil
+
+      const notesInput = formRef.current.elements.namedItem(
+        "notes",
+      ) as HTMLTextAreaElement | null
+      if (notesInput && draft.notes) notesInput.value = draft.notes
+    }
+
+    // Purity options for each restored line's metal need loading too — a
+    // line restored with a metalTypeId already picked would otherwise
+    // show an empty Purity dropdown until something else happens to
+    // trigger a fetch. Mirrors ReceiveItemsForm's own restore effect.
+    const uniqueMetalTypeIds = Array.from(
+      new Set([
+        ...nextItems.map((item) => item.metalTypeId),
+        ...(draft.exchangeLines ?? []).map((line) => line.metalTypeId),
+      ].filter(Boolean)),
+    )
+    for (const id of uniqueMetalTypeIds) ensureMetalPurities(id)
+
+    // Both pickers seed their selection from `defaultValue` into internal
+    // state, so a restored value only shows once they remount.
+    setCustomerSelectKey((key) => key + 1)
+    setLocationSelectKey((key) => key + 1)
+  }
+
+  // Keeps this quotation on the device while it's typed, so a dropped
+  // connection or a closed tab doesn't lose it.
+  const autosave = useFormAutosave<QuotationDraft>({
+    formName: "quotation",
+    enabled: true,
+    formRef,
+    build: buildDraft,
+    hasContent: quotationDraftHasContent,
+    watch: [customerId, locationId, items, discount, gstRateId, exchangeLines],
+  })
+
+  const restoreKeptDraft = () => {
+    const draft = autosave.takeOffer()
+    if (!draft) return
+    applyDraft(draft)
+    toast.success("Unsaved quotation restored")
   }
 
   // Restore-on-return. Runs once: reads any parked draft, then selects the
@@ -505,48 +613,8 @@ export function QuotationForm({
     }
 
     if (draft) {
-      const nextItems = draft.items && draft.items.length ? draft.items : [emptyLineItem()]
-
-      setCustomerId(newCustomerId || draft.customerId || "")
-      setItems(nextItems)
-      setLocationId(draft.locationId ?? "")
-      setDiscount(draft.discount ?? 0)
-      if (draft.exchangeLines?.length) setExchangeLines(draft.exchangeLines)
-      if (draft.gstRateId) setGstRateId(draft.gstRateId)
-
-      if (formRef.current) {
-        const quotationDateInput = formRef.current.elements.namedItem(
-          "quotationDate",
-        ) as HTMLInputElement | null
-        if (quotationDateInput && draft.quotationDate) quotationDateInput.value = draft.quotationDate
-
-        const validUntilInput = formRef.current.elements.namedItem(
-          "validUntil",
-        ) as HTMLInputElement | null
-        if (validUntilInput && draft.validUntil) validUntilInput.value = draft.validUntil
-
-        const notesInput = formRef.current.elements.namedItem(
-          "notes",
-        ) as HTMLTextAreaElement | null
-        if (notesInput && draft.notes) notesInput.value = draft.notes
-      }
-
-      // Purity options for each restored line's metal need loading too — a
-      // line restored with a metalTypeId already picked would otherwise
-      // show an empty Purity dropdown until something else happens to
-      // trigger a fetch. Mirrors ReceiveItemsForm's own restore effect.
-      const uniqueMetalTypeIds = Array.from(
-        new Set([
-          ...nextItems.map((item) => item.metalTypeId),
-          ...(draft.exchangeLines ?? []).map((line) => line.metalTypeId),
-        ].filter(Boolean)),
-      )
-      for (const id of uniqueMetalTypeIds) ensureMetalPurities(id)
-
-      // Both pickers seed their selection from `defaultValue` into internal
-      // state, so a restored value only shows once they remount.
-      setCustomerSelectKey((key) => key + 1)
-      setLocationSelectKey((key) => key + 1)
+      autosave.suppressOffer()
+      applyDraft(draft, newCustomerId)
 
       toast.success("Picked up where you left off")
     } else if (newCustomerId) {
@@ -1025,6 +1093,16 @@ export function QuotationForm({
         name="exchangeEstimateJson"
         value={JSON.stringify(exchangeLines.map(serializeOldGoldLine))}
       />
+
+      {autosave.offer && (
+        <FormDraftNotice
+          savedAt={autosave.offer.savedAt}
+          documentLabel="quotation"
+          details={describeQuotationDraft(autosave.offer.data, customers)}
+          onRestore={restoreKeptDraft}
+          onDiscard={autosave.discardOffer}
+        />
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="space-y-2 md:col-span-2 rounded-lg transition-colors focus-within:bg-accent/40">

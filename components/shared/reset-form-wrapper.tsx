@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { PageBackHeader } from "@/components/shared/page-back-header"
+import { FORM_RESET_EVENT } from "@/lib/offline/form-drafts"
 
 type ResetFormWrapperProps = {
   children: React.ReactNode
@@ -56,7 +57,13 @@ export function ResetFormWrapper({ children, requireConfirm = false, header }: R
   const [resetKey, setResetKey] = useState(0)
   const [confirmOpen, setConfirmOpen] = useState(false)
 
-  const doReset = () => setResetKey((key) => key + 1)
+  const doReset = () => {
+    // Tells a form that keeps an unsaved copy on this device
+    // (useFormAutosave) to drop it — otherwise the freshly cleared form
+    // would offer the old content straight back.
+    window.dispatchEvent(new Event(FORM_RESET_EVENT))
+    setResetKey((key) => key + 1)
+  }
 
   const resetButton = (
     <Button

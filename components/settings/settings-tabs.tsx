@@ -52,10 +52,13 @@ const TABS: {
 ];
 
 export function SettingsTabs({ active, role }: SettingsTabsProps) {
-  // Collaboration and Offline billing are the Store Owner's alone.
-  const visibleTabs = TABS.filter(
-    (tab) => (tab.id !== "collaboration" && tab.id !== "offline") || role === UserRole.ADMIN,
-  );
+  // Collaboration is the Store Owner's alone; Offline billing is the Store
+  // Owner's or a Super Admin's (setting up the counter PC for the store).
+  const visibleTabs = TABS.filter((tab) => {
+    if (tab.id === "collaboration") return role === UserRole.ADMIN;
+    if (tab.id === "offline") return role === UserRole.ADMIN || role === UserRole.SUPER_ADMIN;
+    return true;
+  });
 
   return (
     <div className="flex flex-wrap gap-1 border-b">

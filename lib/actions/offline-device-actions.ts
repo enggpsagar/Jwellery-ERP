@@ -19,9 +19,9 @@ import { holdState } from "@/lib/offline/hold"
 
 async function requireStoreOwner() {
   const access = await getEffectiveAccess()
-  // ADMIN only: the main billing PC is the shop owner's decision. A Super
-  // Admin working in a store under a support grant can see it, not change it.
-  if (!access || access.role !== UserRole.ADMIN) {
+  // The Store Owner, or a Super Admin in the store (only reachable through
+  // that store's Collaboration Code) setting up the counter PC for them.
+  if (!access || (access.role !== UserRole.ADMIN && access.role !== UserRole.SUPER_ADMIN)) {
     throw new Error("Only the Store Owner can set up the main billing PC.")
   }
   return requireStoreScope()

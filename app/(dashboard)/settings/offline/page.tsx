@@ -14,9 +14,9 @@ export const metadata: Metadata = {
 }
 
 export default async function OfflineBillingSettingsPage() {
-  // Store Owner only — the main billing PC is the owner's decision.
+  // Store Owner, or a Super Admin setting up the store's counter PC.
   const access = await getEffectiveAccess()
-  if (!access || access.role !== UserRole.ADMIN) redirect("/dashboard")
+  if (!access || (access.role !== UserRole.ADMIN && access.role !== UserRole.SUPER_ADMIN)) redirect("/dashboard")
 
   const [storeId, device] = await Promise.all([requireStoreScope(), getOfflineBillingDevice()])
 

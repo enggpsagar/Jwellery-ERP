@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { Suspense } from "react"
 
 import { OfflineCounter } from "@/components/offline/offline-counter"
 
@@ -15,5 +16,10 @@ export const metadata: Metadata = {
  * session for the same reason (with no local copy it shows nothing).
  */
 export default function OfflineCounterPage() {
-  return <OfflineCounter />
+  // Suspense: the invoice form reads the URL's search params.
+  return (
+    <Suspense fallback={null}>
+      <OfflineCounter />
+    </Suspense>
+  )
 }

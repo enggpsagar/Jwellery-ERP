@@ -42,9 +42,13 @@ export function useShowLocationField(locationCount: number): boolean {
 
   useEffect(() => {
     let cancelled = false
-    getCurrentUserRole().then((value) => {
-      if (!cancelled) setRole(value)
-    })
+    // No connection (the offline counter) or a dropped request: the role
+    // stays unknown, same as before the reply arrives.
+    getCurrentUserRole()
+      .then((value) => {
+        if (!cancelled) setRole(value)
+      })
+      .catch(() => {})
     return () => {
       cancelled = true
     }
@@ -91,9 +95,13 @@ export function LocationSelect({
 
   useEffect(() => {
     let cancelled = false
-    getCurrentUserRole().then((value) => {
-      if (!cancelled) setRole(value)
-    })
+    // No connection (the offline counter) or a dropped request: the role
+    // stays unknown, same as before the reply arrives.
+    getCurrentUserRole()
+      .then((value) => {
+        if (!cancelled) setRole(value)
+      })
+      .catch(() => {})
     return () => {
       cancelled = true
     }

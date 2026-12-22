@@ -3,7 +3,7 @@
 import { Plus, ChevronDown, LogOut, AlertTriangle } from "lucide-react";
 import { signOut, useSession } from "next-auth/react";
 import { clearAllFormDrafts } from "@/lib/offline/form-drafts";
-import { clearOfflineSnapshots } from "@/lib/offline/offline-store";
+import { prepareOfflineForSignOut } from "@/lib/offline/offline-sync";
 import Link from "next/link";
 
 import { SidebarTrigger } from "@/components/ui/sidebar";
@@ -283,7 +283,7 @@ export function TopBar({
               className="cursor-pointer"
               onClick={async () => {
                 clearAllFormDrafts();
-                await clearOfflineSnapshots();
+                await prepareOfflineForSignOut();
                 signOut({
                   callbackUrl: "/login",
                 });

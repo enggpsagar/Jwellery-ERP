@@ -11,7 +11,7 @@
  *
  * Bump VERSION to drop old caches.
  */
-const VERSION = "rl-sw-v1"
+const VERSION = "rl-sw-v2"
 const STATIC_CACHE = `${VERSION}-static`
 const PAGE_CACHE = `${VERSION}-pages`
 const OFFLINE_URL = "/offline"

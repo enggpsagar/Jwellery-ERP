@@ -43,6 +43,9 @@ type CustomerSelectProps = {
   /** Fires right before navigating to "Add New" — e.g. to stash an
    * in-progress draft, same purpose as the old VendorSelect's own prop. */
   onBeforeAddNew?: () => void
+  /** Replaces the navigation to /customers/new — the offline counter adds a
+   * walk-in on the PC instead (offline phase 3). */
+  onAddNew?: () => void
   /** Purely a copy choice ("Select a party" vs "Select a supplier" etc.) —
    * every context reads from the same underlying Customer/Party table
    * either way. Defaults to "party" (Sales/Billing/Draft Orders/
@@ -69,6 +72,7 @@ export function CustomerSelect({
   placeholder,
   onChange,
   onBeforeAddNew,
+  onAddNew,
   termLabel = "party",
 }: CustomerSelectProps) {
   const { singular: termSingular, plural: termPlural } = TERM_LABELS[termLabel]
@@ -133,6 +137,10 @@ export function CustomerSelect({
             // Not a selection — leave `selected` alone so coming back without
             // creating anything keeps whatever was already chosen.
             setSelectOpen(false)
+            if (onAddNew) {
+              onAddNew()
+              return
+            }
             onBeforeAddNew?.()
             router.push(addNewHref)
             return
@@ -198,6 +206,10 @@ export function CustomerSelect({
           <button
             type="button"
             onClick={() => {
+              if (onAddNew) {
+                onAddNew()
+                return
+              }
               onBeforeAddNew?.()
               router.push(addNewHref)
             }}

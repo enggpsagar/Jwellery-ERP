@@ -12,6 +12,7 @@ import {
   saveSnapshot,
   type OfflineSnapshot,
 } from "@/lib/offline/offline-store"
+import { useMainPcHeartbeat, type MainPcHeartbeat } from "@/components/offline/use-main-pc-heartbeat"
 
 /** How often the main billing PC refreshes its local copy while online. */
 const REFRESH_EVERY_MS = 5 * 60 * 1000
@@ -26,6 +27,8 @@ export type OfflineDeviceState = {
   refreshing: boolean
   /** Re-reads the device key (after registering) and refreshes now. */
   refresh: () => Promise<void>
+  /** Phase 3: check-ins and bills made offline waiting to be sent. */
+  heartbeat: MainPcHeartbeat | null
 }
 
 const OfflineDeviceContext = createContext<OfflineDeviceState>({
@@ -34,6 +37,7 @@ const OfflineDeviceContext = createContext<OfflineDeviceState>({
   error: null,
   refreshing: false,
   refresh: async () => {},
+  heartbeat: null,
 })
 
 export function useOfflineDevice() {
@@ -43,6 +47,9 @@ export function useOfflineDevice() {
 /** Ask the service worker to keep the offline counter page and its files. */
 function warmOfflinePage() {
   navigator.serviceWorker?.controller?.postMessage({ type: "warm-offline" })
+  // The camera scanner loads its QR decoder on first use — load it now, so
+  // the service worker has it for the offline counter.
+  void import("jsqr").catch(() => {})
 }
 
 /**
@@ -63,6 +70,7 @@ export function OfflineDeviceProvider({
   const [error, setError] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const busy = useRef(false)
+  const heartbeat = useMainPcHeartbeat(storeId, registered)
 
   const refresh = useCallback(async () => {
     if (!storeId || busy.current) return
@@ -122,7 +130,9 @@ export function OfflineDeviceProvider({
   }, [refresh])
 
   return (
-    <OfflineDeviceContext.Provider value={{ registered, snapshotAt, error, refreshing, refresh }}>
+    <OfflineDeviceContext.Provider
+      value={{ registered, snapshotAt, error, refreshing, refresh, heartbeat: registered ? heartbeat : null }}
+    >
       {children}
     </OfflineDeviceContext.Provider>
   )

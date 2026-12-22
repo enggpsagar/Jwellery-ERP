@@ -16,6 +16,7 @@ import { computePromotion, describePromotion, type PromotionConfig, type Promoti
 import { useToast } from "@/components/providers/toast-provider"
 import { connectionMessages, withConnectionGuard } from "@/lib/offline/connection"
 import { FormDraftNotice, useFormAutosave } from "@/components/offline/use-form-autosave"
+import type { OfflineInvoiceMode, OfflineInvoiceSummary } from "@/lib/offline/offline-invoice"
 import { ScanToAddPanel } from "@/components/billing/scan-to-add-panel"
 import { todayForDateInput } from "@/lib/date-input"
 import { playScanBeep } from "@/lib/scan-beep"
@@ -500,6 +501,14 @@ type InvoiceFormProps = {
   alreadyPaid?: number
   /** Settings → Stone Clarity names, suggested on every stone's Clarity. */
   clarities?: string[]
+  /** Offline phase 3: the main billing PC's offline counter. Saves to the
+   * PC's queue instead of the server (lib/offline/offline-invoice.ts) and
+   * leaves out what needs the server at the moment of sale — offers and
+   * vouchers, store credit, a customer exchange, new line items, and the
+   * phone-scan route. A new party is a walk-in kept on the PC. */
+  offline?: OfflineInvoiceMode
+  /** Purities per metal, already loaded (the offline counter's local copy). */
+  initialMetalPurities?: Record<string, StoreMetalPurityRow[]>
 }
 
 export function InvoiceForm({
@@ -537,6 +546,8 @@ export function InvoiceForm({
   existingExchange = null,
   alreadyPaid = 0,
   clarities = [],
+  offline,
+  initialMetalPurities,
 }: InvoiceFormProps) {
   const weightSettings = useWeightSettings()
   const wf = useWeightFormat()
@@ -605,7 +616,7 @@ export function InvoiceForm({
   const [customerCredit, setCustomerCredit] = useState(0)
   const [creditApplied, setCreditApplied] = useState(0)
   useEffect(() => {
-    if (editInvoiceId || !customerId) {
+    if (editInvoiceId || !customerId || offline) {
       setCustomerCredit(0)
       setCreditApplied(0)
       return
@@ -629,6 +640,13 @@ export function InvoiceForm({
   // as DraftOrderForm's own customerSelectKey/locationSelectKey.
   const [customerSelectKey, setCustomerSelectKey] = useState(0)
   const [locationSelectKey, setLocationSelectKey] = useState(0)
+  // Offline counter: a walk-in party just added on the PC — pick it.
+  const pickedWalkInId = offline?.pickedCustomerId
+  useEffect(() => {
+    if (!pickedWalkInId) return
+    setCustomerId(pickedWalkInId)
+    setCustomerSelectKey((key) => key + 1)
+  }, [pickedWalkInId])
   // Shared by both the `items` initial state below and `gstRateId` itself
   // (declared further down) — a plain function, not a hook, so it can be
   // called from either initializer regardless of declaration order. A
@@ -728,19 +746,28 @@ export function InvoiceForm({
 
   // A lost connection comes back as a failed state, not an exception that
   // would swap the whole form for the error page (lib/offline/connection.ts).
+  // Offline: what the cashier sees on screen is what gets printed — kept
+  // fresh every render and handed to the PC's queue with the form's fields.
+  const offlineSummaryRef = useRef<OfflineInvoiceSummary | null>(null)
+  const offlineSave = offline?.save
   const guardedAction = useMemo(
     () =>
-      withConnectionGuard(
-        editInvoiceId ? updateInvoice.bind(null, editInvoiceId) : createInvoice,
-        (message, previous: InvoiceFormState) => ({ ...previous, success: false, message, invoiceId: undefined }),
-        INVOICE_CONNECTION_MESSAGES,
-      ),
-    [editInvoiceId],
+      offlineSave
+        ? (_previous: InvoiceFormState, formData: FormData) => offlineSave(formData, offlineSummaryRef.current!)
+        : withConnectionGuard(
+            editInvoiceId ? updateInvoice.bind(null, editInvoiceId) : createInvoice,
+            (message, previous: InvoiceFormState) => ({ ...previous, success: false, message, invoiceId: undefined }),
+            INVOICE_CONNECTION_MESSAGES,
+          ),
+    [editInvoiceId, offlineSave],
   )
   const [state, formAction, pending] = useActionState(guardedAction, initialState)
 
   useEffect(() => {
-    if (state.success && state.invoiceId) {
+    if (offline && state.success) {
+      // The offline counter shows the bill and starts a fresh one.
+      autosave.clear()
+    } else if (state.success && state.invoiceId) {
       autosave.clear()
       toast.success(state.message || (editInvoiceId ? "Invoice updated" : "Invoice created"))
       router.push(`/billing/${state.invoiceId}`)
@@ -1192,7 +1219,7 @@ export function InvoiceForm({
   // Real per-Metal Purity options (Settings > Taxonomy > Purities),
   // replacing the old global PURITY_SELECT_OPTIONS enum list — cached per
   // metalTypeId since several lines can each have their own metal.
-  const [metalPuritiesCache, setMetalPuritiesCache] = useState<Record<string, StoreMetalPurityRow[]>>({})
+  const [metalPuritiesCache, setMetalPuritiesCache] = useState<Record<string, StoreMetalPurityRow[]>>(initialMetalPurities ?? {})
 
   const ensureMetalPurities = useCallback((metalTypeId: string) => {
     if (!metalTypeId || metalPuritiesCache[metalTypeId]) return
@@ -1692,7 +1719,7 @@ export function InvoiceForm({
   )
   // New invoice: against the bill less store credit. Editing: against what's
   // still unpaid — and never when the invoice already has an exchange.
-  const exchangeEditable = !(editInvoiceId && existingExchange)
+  const exchangeEditable = !(editInvoiceId && existingExchange) && !offline
   const oldGoldSplit = splitOldGoldValue(
     exchangeEditable ? oldGoldValue : 0,
     totalAmount - (editInvoiceId ? alreadyPaid : creditApplied),
@@ -1701,6 +1728,21 @@ export function InvoiceForm({
   const balanceAmount = Math.max(0, totalAmount - paidAmount)
   const oldGoldPayoutMissing =
     oldGoldSplit.excess > 0 && oldGoldExcessMode === "PAID_OUT" && !oldGoldPayoutMethod
+
+  if (offline) {
+    offlineSummaryRef.current = {
+      subtotal,
+      makingCharges: makingChargesTotal,
+      stoneCharges: stoneChargesTotal,
+      discount: discount + schemeDiscountTotal,
+      taxAmount,
+      roundOffAmount,
+      totalAmount,
+      paidAmount,
+      balanceAmount,
+      lineTotals: items.map((item) => lineTotal(item)),
+    }
+  }
 
   const itemsJson = JSON.stringify(
     items.map((item) => {
@@ -1889,6 +1931,7 @@ export function InvoiceForm({
               defaultValue={customerId}
               onChange={(id) => setCustomerId(id)}
               onBeforeAddNew={saveDraft}
+              onAddNew={offline?.addWalkIn}
               name="customerId"
             />
           )}
@@ -2038,6 +2081,7 @@ export function InvoiceForm({
             className="h-full"
             onScanned={addScannedStock}
             onAddManualItem={() => setItems((prev) => [...prev, emptyLineItem(gstRateId)])}
+            cameraOnly={Boolean(offline)}
           />
           {!exchangeEditable && existingExchange ? (
             <InvoiceOldGoldCard exchange={existingExchange} invoiceTotal={totalAmount} />
@@ -2395,7 +2439,7 @@ export function InvoiceForm({
                       stockItems={stockItems}
                       value={item.inventoryStockId}
                       onValueChange={(value) => applyStockToItem(item.key, value)}
-                      onCreateNew={() => {
+                      onCreateNew={offline ? undefined : () => {
                         updateItem(item.key, {
                           ...emptyLineItem(gstRateId),
                           key: item.key,
@@ -3070,7 +3114,7 @@ export function InvoiceForm({
             value={discount}
             onChange={setDiscount}
           />
-          {!editInvoiceId && (
+          {!editInvoiceId && !offline && (
             <div className="space-y-1.5 border-t pt-2" data-testid="promo-box">
               <Label className="text-xs">Offer / voucher code</Label>
               {appliedPromotion ? (

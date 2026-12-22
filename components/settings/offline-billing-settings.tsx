@@ -6,6 +6,7 @@ import { CheckCircle2, Download, Monitor, RefreshCw, WifiOff } from "lucide-reac
 
 import {
   registerMainBillingDevice,
+  releaseOfflineHold,
   revokeMainBillingDevice,
   type OfflineDeviceRow,
 } from "@/lib/actions/offline-device-actions"
@@ -51,7 +52,7 @@ export function OfflineBillingSettings({
   const [pending, startTransition] = useTransition()
   const [name, setName] = useState("Counter PC")
   const [localKeyId, setLocalKeyId] = useState<string | null | undefined>(undefined)
-  const [confirm, setConfirm] = useState<"replace" | "remove" | null>(null)
+  const [confirm, setConfirm] = useState<"replace" | "remove" | "release" | null>(null)
   const [installPrompt, setInstallPrompt] = useState<InstallPrompt | null>(null)
   const [installed, setInstalled] = useState(false)
 
@@ -102,6 +103,18 @@ export function OfflineBillingSettings({
       router.refresh()
     })
 
+  const release = () =>
+    startTransition(async () => {
+      const result = await releaseOfflineHold()
+      setConfirm(null)
+      if (!result.success) {
+        toast.error(result.message)
+        return
+      }
+      toast.success(result.message)
+      router.refresh()
+    })
+
   return (
     <div className="space-y-6">
       <section className="space-y-2 rounded-lg border p-5 text-sm">
@@ -112,10 +125,19 @@ export function OfflineBillingSettings({
         <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
           <li>It keeps a copy of your stock, parties and today&apos;s rates, refreshed every few minutes while online.</li>
           <li>
-            When the internet drops, it opens the offline counter: scan a tag or search to look up a piece, a party or a rate.
+            When the internet drops, it opens the offline counter: bill as usual with the next invoice number and print,
+            and look up a piece, a party or a rate.
           </li>
-          <li>Saving bills while offline is coming next. Until then, note offline sales and enter them once you&apos;re back online.</li>
-          <li>Only one PC per store. The copy is deleted when someone signs out of it, and when you remove the PC here.</li>
+          <li>
+            Its bills are sent to your books, in order, as soon as the connection is back. While it may be billing offline,
+            other devices can&apos;t create invoices, estimates or quotations — so the invoice numbers stay in one unbroken
+            series. Signing out of the PC (or closing it while online) lets them carry on straight away.
+          </li>
+          <li>
+            Offline it can&apos;t use offers, gift vouchers, store credit, a customer exchange or new line items, and it
+            stops after a day (or 200 bills) without a connection.
+          </li>
+          <li>Only one PC per store. The copy is deleted when someone signs out of it, and when you remove the PC here; bills made offline are never deleted.</li>
         </ul>
       </section>
 
@@ -149,6 +171,16 @@ export function OfflineBillingSettings({
                 {device.registeredByName ? ` by ${device.registeredByName}` : ""} · last updated its copy{" "}
                 {formatWhen(device.lastSeenAt)}
               </p>
+              {device.hold.held ? (
+                <p className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-amber-950" data-testid="offline-hold">
+                  {device.hold.reason === "PENDING"
+                    ? `It has ${device.pendingCount} bill${device.pendingCount === 1 ? "" : "s"} made offline still to send. `
+                    : `It has been offline since ${formatWhen(device.hold.since)} and may be billing. `}
+                  Other devices can&apos;t create invoices, estimates or quotations until it&apos;s back.
+                </p>
+              ) : device.pendingCount > 0 ? (
+                <p className="text-muted-foreground">{device.pendingCount} bill(s) made offline waiting to be sent.</p>
+              ) : null}
               {isThisPc ? (
                 <p className="text-muted-foreground" data-testid="offline-local-copy">
                   Local copy on this PC: {offline.snapshotAt ? `from ${formatWhen(offline.snapshotAt)}` : "not made yet"}
@@ -168,6 +200,11 @@ export function OfflineBillingSettings({
                   Make this PC the main billing PC instead
                 </Button>
               )}
+              {device.hold.held ? (
+                <Button type="button" variant="outline" onClick={() => setConfirm("release")} disabled={pending}>
+                  Let other devices bill now
+                </Button>
+              ) : null}
               <Button type="button" variant="destructive" onClick={() => setConfirm("remove")} disabled={pending}>
                 Remove the main billing PC
               </Button>
@@ -211,12 +248,18 @@ export function OfflineBillingSettings({
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
-              {confirm === "replace" ? "Make this PC the main billing PC?" : "Remove the main billing PC?"}
+              {confirm === "replace"
+                ? "Make this PC the main billing PC?"
+                : confirm === "release"
+                  ? "Let other devices bill now?"
+                  : "Remove the main billing PC?"}
             </DialogTitle>
             <DialogDescription>
               {confirm === "replace"
-                ? `“${device?.name}” stops being the main billing PC and deletes its local copy the next time it connects.`
-                : `“${device?.name}” stops keeping a local copy and won't open the offline counter. You can set up a PC again at any time.`}
+                ? `“${device?.name}” stops being the main billing PC and deletes its local copy the next time it connects.${device?.pendingCount ? ` It still has ${device.pendingCount} bill(s) made offline that it then can't send.` : ""}`
+                : confirm === "release"
+                  ? `If “${device?.name}” has made bills offline, their invoice numbers may then be used again here. When it sends them, they get the next free numbers instead and are marked for a reprint, so the customers need a new copy.`
+                  : `“${device?.name}” stops keeping a local copy and won't open the offline counter. You can set up a PC again at any time.${device?.pendingCount ? ` It still has ${device.pendingCount} bill(s) made offline that it then can't send.` : ""}`}
             </DialogDescription>
           </DialogHeader>
           {confirm === "replace" ? (
@@ -237,6 +280,10 @@ export function OfflineBillingSettings({
             {confirm === "replace" ? (
               <Button type="button" onClick={register} disabled={pending || !name.trim()}>
                 Make this PC the main billing PC
+              </Button>
+            ) : confirm === "release" ? (
+              <Button type="button" onClick={release} disabled={pending}>
+                Let other devices bill
               </Button>
             ) : (
               <Button type="button" variant="destructive" onClick={remove} disabled={pending}>

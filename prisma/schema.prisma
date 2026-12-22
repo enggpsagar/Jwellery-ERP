@@ -1104,6 +1104,9 @@ model Invoice {
   // pointing at Invoice), @unique so a cancelled invoice can be replaced
   // by at most one new invoice.
   replacesId             String?        @unique
+  /// Set when the main billing PC made this bill offline (phase 3): the
+  /// device's own id for it, so a resend after a lost answer can't save it twice.
+  offlineClientId        String?        @unique
   replaces               Invoice?       @relation("InvoiceReplaces", fields: [replacesId], references: [id])
   replacedBy             Invoice?       @relation("InvoiceReplaces")
   creditNotes            CreditNote[]
@@ -2228,6 +2231,14 @@ model OfflineBillingDevice {
   createdAt        DateTime  @default(now())
   /// Last time it fetched its local copy.
   lastSeenAt       DateTime?
+  /// Offline phase 3 — the hold (lib/offline/hold.ts). Last check-in while
+  /// online (every ~20 s), the last clean sign-off, how many bills it said
+  /// were still waiting to be sent, and the Store Owner's manual release.
+  lastCheckInAt    DateTime?
+  signedOffAt      DateTime?
+  pendingCount     Int       @default(0)
+  holdReleasedAt   DateTime?
+  holdReleasedById String?
   revokedAt        DateTime?
   revokedById      String?
 

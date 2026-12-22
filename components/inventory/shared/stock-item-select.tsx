@@ -68,7 +68,7 @@ type StockItemSelectProps<T extends StockItemBase> = {
    * already have this exact behavior via their own applyStockToItem(key, "")
    * (an unmatched id clears the link), so this just wires that in.
    */
-  onCreateNew: () => void
+  onCreateNew?: () => void
   isDisabled?: (stock: T) => boolean
   /** Units of this stock still free to add on this line — shown as "(N Qty)". */
   availableQty?: (stock: T) => number
@@ -123,7 +123,7 @@ export function StockItemSelect<T extends StockItemBase>({
       onValueChange={(next) => {
         if (next === CREATE_NEW_VALUE) {
           setOpen(false)
-          onCreateNew()
+          onCreateNew?.()
           return
         }
         onValueChange(next)
@@ -144,12 +144,16 @@ export function StockItemSelect<T extends StockItemBase>({
             onChange={(event) => setSearch(event.target.value)}          />
         </div>
 
-        <SelectItem value={CREATE_NEW_VALUE} className="font-medium text-primary">
-          <Plus className="mr-1 h-4 w-4" />
-          Create New Line Item
-        </SelectItem>
+        {onCreateNew ? (
+          <>
+            <SelectItem value={CREATE_NEW_VALUE} className="font-medium text-primary">
+              <Plus className="mr-1 h-4 w-4" />
+              Create New Line Item
+            </SelectItem>
 
-        <div className="my-1 border-t" />
+            <div className="my-1 border-t" />
+          </>
+        ) : null}
 
         {filtered.length === 0 ? (
           <div className="px-3 py-2 text-sm text-muted-foreground">

@@ -32,6 +32,7 @@ import { computeRoundOff } from "@/lib/round-off";
 import { requirePermission } from "@/lib/auth/auth";
 import { PERMISSIONS } from "@/lib/permissions";
 import { requireStoreScope, getStoreIdForRead, assertPlanActiveForExport } from "@/lib/store-context";
+import { offlineHoldMessage } from "@/lib/offline/hold.server";
 import { quotationStatusLabel } from "@/lib/status-labels";
 import { actionErrorMessage } from "@/lib/action-error";
 import { resolveGstRateSnapshot } from "@/lib/actions/gst-rate-actions";
@@ -848,6 +849,8 @@ export async function createQuotation(
     // Weight (see lineQuantity) and a tampered POST could otherwise still
     // submit its own weight for a "locked" field.
     const storeId = await requireStoreScope();
+    const offlineHeld = await offlineHoldMessage(storeId, "quotation");
+    if (offlineHeld) return { success: false, message: offlineHeld };
     const fineOf = await getFineWeightResolver(storeId);
 
     // Captured directly off the freshly-parsed items, before anything else
@@ -1271,6 +1274,8 @@ export async function convertQuotationToInvoice(
     }
 
     const storeId = await requireStoreScope();
+    const offlineHeld = await offlineHoldMessage(storeId, "invoice");
+    if (offlineHeld) return { success: false, message: offlineHeld };
 
     const quotation = await prisma.quotation.findFirst({
       where: { id: quotationId, storeId },

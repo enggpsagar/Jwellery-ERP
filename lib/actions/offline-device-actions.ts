@@ -15,6 +15,7 @@ import { getEffectiveAccess, requireStoreScope } from "@/lib/store-context"
 import { actionErrorMessage } from "@/lib/action-error"
 import { logger } from "@/lib/logger"
 import { hashDeviceSecret, newDeviceSecret } from "@/lib/offline/device-key.server"
+import { holdState } from "@/lib/offline/hold"
 
 async function requireStoreOwner() {
   const access = await getEffectiveAccess()
@@ -32,6 +33,10 @@ export type OfflineDeviceRow = {
   registeredByName: string | null
   createdAt: string
   lastSeenAt: string | null
+  /** Offline phase 3: last check-in, bills it said were waiting, the hold. */
+  lastCheckInAt: string | null
+  pendingCount: number
+  hold: { held: false } | { held: true; reason: "SILENT" | "PENDING"; since: string }
 }
 
 export async function getOfflineBillingDevice(): Promise<OfflineDeviceRow | null> {
@@ -39,13 +44,29 @@ export async function getOfflineBillingDevice(): Promise<OfflineDeviceRow | null
   const device = await prisma.offlineBillingDevice.findFirst({
     where: { storeId, revokedAt: null },
     orderBy: { createdAt: "desc" },
-    select: { id: true, name: true, registeredByName: true, createdAt: true, lastSeenAt: true },
+    select: {
+      id: true,
+      name: true,
+      registeredByName: true,
+      createdAt: true,
+      lastSeenAt: true,
+      lastCheckInAt: true,
+      signedOffAt: true,
+      pendingCount: true,
+      holdReleasedAt: true,
+    },
   })
   if (!device) return null
+  const state = holdState(device)
   return {
-    ...device,
+    id: device.id,
+    name: device.name,
+    registeredByName: device.registeredByName,
     createdAt: device.createdAt.toISOString(),
     lastSeenAt: device.lastSeenAt?.toISOString() ?? null,
+    lastCheckInAt: device.lastCheckInAt?.toISOString() ?? null,
+    pendingCount: device.pendingCount,
+    hold: state.held ? { held: true, reason: state.reason, since: state.since.toISOString() } : { held: false },
   }
 }
 
@@ -120,6 +141,37 @@ export async function revokeMainBillingDevice(deviceId: string): Promise<{ succe
         error instanceof Error && error.message.startsWith("Only the Store Owner")
           ? error.message
           : "Couldn't remove the PC. Please try again.",
+    }
+  }
+}
+
+/**
+ * The Store Owner lets the other devices bill again while the main PC is
+ * offline or still has bills to send (offline phase 3). Any bills the PC
+ * made offline keep waiting on it; when it sends them, a number another
+ * device took in the meantime makes it renumber them and flag them for a
+ * reprint.
+ */
+export async function releaseOfflineHold(): Promise<{ success: boolean; message: string }> {
+  try {
+    const storeId = await requireStoreOwner()
+    const user = await getCurrentUser()
+    const result = await prisma.offlineBillingDevice.updateMany({
+      where: { storeId, revokedAt: null },
+      data: { holdReleasedAt: new Date(), holdReleasedById: user?.id ?? null },
+    })
+    if (result.count === 0) return { success: false, message: "There is no main billing PC set up." }
+    logger.info("Offline hold released", { storeId })
+    revalidatePath("/settings/offline")
+    return { success: true, message: "Released. Other devices can create invoices again." }
+  } catch (error) {
+    logger.error("releaseOfflineHold failed", error)
+    return {
+      success: false,
+      message:
+        error instanceof Error && error.message.startsWith("Only the Store Owner")
+          ? error.message
+          : "Couldn't release the hold. Please try again.",
     }
   }
 }

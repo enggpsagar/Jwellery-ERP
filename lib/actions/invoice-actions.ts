@@ -38,6 +38,8 @@ import { computeRoundOff } from "@/lib/round-off";
 import { getCurrentUser, requirePermission, requirePermissionInStore } from "@/lib/auth/auth";
 import { PERMISSIONS } from "@/lib/permissions";
 import { requireStoreScope, resolveActingStoreId, getStoreIdForRead, assertPlanActiveForExport } from "@/lib/store-context";
+import { currentOfflineDevice, loadInvoiceNumbering, offlineHoldMessage } from "@/lib/offline/hold.server";
+import { formatInvoiceNumber, invoiceDatePart, nextSeq, parseInvoiceNumber } from "@/lib/billing/invoice-number";
 import { invoiceStatusLabel } from "@/lib/status-labels";
 import { actionErrorMessage } from "@/lib/action-error";
 import {
@@ -145,6 +147,12 @@ export type InvoiceFormState = {
   success: boolean;
   message: string;
   invoiceId?: string;
+  /** Offline phase 3 (a bill the main billing PC made offline, sent by
+   * app/api/offline/sync): what was saved, or why its number was refused. */
+  invoiceNumber?: string;
+  totalAmount?: number;
+  code?: "NUMBER_TAKEN" | "NOT_MAIN_PC" | "NOT_ALLOWED_OFFLINE" | "HELD";
+  expectedNumber?: string;
 };
 
 const initialState: InvoiceFormState = { success: false, message: "" };
@@ -515,27 +523,38 @@ async function lockLinkedStockFields(
  * first number of each year before.
  */
 async function generateInvoiceNumber(storeId: string) {
-  const settings = await prisma.businessSettings.findUnique({ where: { storeId } });
-  const prefix = settings?.invoicePrefix?.trim() || "INV";
-  const startingNo = settings?.invoiceStartingNo ?? 1;
-  const now = new Date();
-  const datePart = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
-  // The trailing sequence number counts every invoice this store has ever
-  // raised (matched on the bare prefix, e.g. "GJ-"), not just today's — it
-  // used to be scoped to today's own datePart, which reset it to
-  // startingNo again at the start of every calendar day (GJ-20260922-0101
-  // followed the next morning by GJ-20260923-0001), even though it reads
-  // as one running invoice count. The date segment still always reflects
-  // today, so the number changes shape day to day, but the number itself
-  // now only ever goes up.
-  const count = await prisma.invoice.count({
-    where: {
-      storeId,
-      invoiceNumber: { startsWith: `${prefix}-` },
-    },
-  });
+  const numbering = await loadInvoiceNumbering(storeId);
+  return formatInvoiceNumber(numbering.prefix, invoiceDatePart(new Date()), nextSeq(numbering));
+}
 
-  return `${prefix}-${datePart}-${String(count + startingNo).padStart(4, "0")}`;
+/**
+ * A number the main billing PC gave a bill offline (phase 3) is kept only if
+ * it is exactly the next one in the series right now — same prefix, the
+ * next sequence, a plausible date part, not taken. Otherwise the PC is told
+ * the number it should have had, renumbers what it still holds and flags
+ * those bills for a reprint.
+ */
+async function checkOfflineInvoiceNumber(
+  storeId: string,
+  proposed: string,
+): Promise<{ ok: true } | { ok: false; expected: string }> {
+  const numbering = await loadInvoiceNumbering(storeId);
+  const seq = nextSeq(numbering);
+  const parsed = parseInvoiceNumber(numbering.prefix, proposed);
+  const datePart = parsed?.datePart ?? invoiceDatePart(new Date());
+  const expected = formatInvoiceNumber(numbering.prefix, datePart, seq);
+  if (!parsed || parsed.seq !== seq) return { ok: false, expected };
+  const y = Number(datePart.slice(0, 4));
+  const m = Number(datePart.slice(4, 6));
+  const d = Number(datePart.slice(6, 8));
+  const when = Date.UTC(y, m - 1, d);
+  const days = (when - Date.now()) / 86_400_000;
+  if (!(m >= 1 && m <= 12 && d >= 1 && d <= 31) || days < -4 || days > 2) {
+    return { ok: false, expected: formatInvoiceNumber(numbering.prefix, invoiceDatePart(new Date()), seq) };
+  }
+  const taken = await prisma.invoice.findFirst({ where: { storeId, invoiceNumber: proposed }, select: { id: true } });
+  if (taken) return { ok: false, expected };
+  return { ok: true };
 }
 
 /**
@@ -1343,6 +1362,52 @@ export async function createInvoice(
       String(formData.get("storeId") || "") || null,
     );
 
+    // Offline phase 3. A bill the main billing PC made offline carries its
+    // own id and the number it was printed with — accepted only from that
+    // PC (session + device key), never twice (a resend after a lost answer
+    // gets the saved one back), and without the things that need the
+    // server at the moment of sale. Everyone else is subject to the hold:
+    // while the main PC may be billing offline, nobody else takes a number.
+    const offlineClientId = String(formData.get("offlineClientId") || "").trim() || null;
+    const offlineInvoiceNumber = String(formData.get("offlineInvoiceNumber") || "").trim();
+    if (offlineClientId) {
+      try {
+        await requirePermissionInStore(PERMISSIONS.BILLING_CREATE, storeId);
+      } catch {
+        return { success: false, message: "You do not have permission to create invoices in this store." };
+      }
+      const device = await currentOfflineDevice(storeId);
+      if (!device) {
+        return { success: false, code: "NOT_MAIN_PC", message: "Only the store's main billing PC can send bills made offline." };
+      }
+      const already = await prisma.invoice.findFirst({
+        where: { storeId, offlineClientId },
+        select: { id: true, invoiceNumber: true, totalAmount: true },
+      });
+      if (already) {
+        return {
+          success: true,
+          message: `Invoice ${already.invoiceNumber} was already saved`,
+          invoiceId: already.id,
+          invoiceNumber: already.invoiceNumber,
+          totalAmount: Number(already.totalAmount),
+        };
+      }
+      if (!offlineInvoiceNumber) return { success: false, message: "A bill made offline must carry its number." };
+      if (String(formData.get("promotionCode") || "").trim() || toNumber(formData.get("creditApplied")) > 0 || formData.get("replacesId")) {
+        return { success: false, code: "NOT_ALLOWED_OFFLINE", message: "Offers, gift vouchers and store credit can't be used on a bill made offline." };
+      }
+      if (items.some((item) => !item.inventoryStockId)) {
+        return { success: false, code: "NOT_ALLOWED_OFFLINE", message: "A bill made offline can only sell pieces from stock." };
+      }
+      if (String(formData.get("oldGoldJson") || "[]").trim() !== "[]") {
+        return { success: false, code: "NOT_ALLOWED_OFFLINE", message: "A customer exchange can't be taken on a bill made offline." };
+      }
+    } else {
+      const held = await offlineHoldMessage(storeId, "invoice");
+      if (held) return { success: false, code: "HELD", message: held };
+    }
+
     // Captured directly off the parsed items, before any manual line gets
     // its own stock minted (that happens inside the transaction below, and
     // those lines carry the typed values, so there's nothing to lock).
@@ -1655,7 +1720,21 @@ export async function createInvoice(
       }
     }
 
-    const invoiceNumber = await generateInvoiceNumber(storeId);
+    let invoiceNumber: string;
+    if (offlineClientId) {
+      const numberCheck = await checkOfflineInvoiceNumber(storeId, offlineInvoiceNumber);
+      if (!numberCheck.ok) {
+        return {
+          success: false,
+          code: "NUMBER_TAKEN",
+          expectedNumber: numberCheck.expected,
+          message: `Invoice number ${offlineInvoiceNumber} isn't the next one any more — the next is ${numberCheck.expected}.`,
+        };
+      }
+      invoiceNumber = offlineInvoiceNumber;
+    } else {
+      invoiceNumber = await generateInvoiceNumber(storeId);
+    }
 
     // Resolved once, up front, for every DISTINCT rate any line actually
     // uses — see resolvePerLineGstRateSnapshots' own doc comment. Must
@@ -1698,6 +1777,7 @@ export async function createInvoice(
         data: {
           storeId,
           invoiceNumber,
+          offlineClientId: offlineClientId ?? undefined,
           customerId,
           promotionId: promotion?.promotionId ?? undefined,
           promotionCode: promotion?.code ?? undefined,
@@ -1978,6 +2058,8 @@ export async function createInvoice(
       success: true,
       message: `Invoice ${invoiceNumber} created`,
       invoiceId: invoice.id,
+      invoiceNumber,
+      totalAmount,
     };
   } catch (error) {
     if (error instanceof OversellError) {

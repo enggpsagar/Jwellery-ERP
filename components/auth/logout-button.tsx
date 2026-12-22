@@ -3,7 +3,7 @@
 import { LogOut } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { clearAllFormDrafts } from "@/lib/offline/form-drafts";
-import { clearOfflineSnapshots } from "@/lib/offline/offline-store";
+import { prepareOfflineForSignOut } from "@/lib/offline/offline-sync";
 
 import { Button } from "@/components/ui/button";
 
@@ -14,7 +14,7 @@ export function LogoutButton() {
       className="w-full justify-start"
       onClick={async () => {
         clearAllFormDrafts();
-        await clearOfflineSnapshots();
+        await prepareOfflineForSignOut();
         signOut({
           callbackUrl: "/login",
         });

@@ -57,6 +57,40 @@ export function ConnectionBanner() {
     }
   }, [status])
 
+  // Main billing PC, online, with bills made offline still on it (phase 3).
+  const waiting = device.heartbeat?.pending ?? 0
+  if (status === "online" && waiting > 0) {
+    const refused = device.heartbeat?.refused ?? 0
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        data-testid="offline-bills-banner"
+        className="flex items-start gap-2 border-b border-sky-200 bg-sky-50 px-6 py-2 text-sm text-sky-950"
+      >
+        <WifiOff className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <span>
+          {refused > 0 ? (
+            <>
+              <strong className="font-semibold">A bill made offline was refused by the server.</strong>{" "}
+              {waiting} bill{waiting === 1 ? "" : "s"} wait on this PC, and no new invoice can be saved until they are sent.{" "}
+            </>
+          ) : (
+            <>
+              <strong className="font-semibold">
+                Sending {waiting} bill{waiting === 1 ? "" : "s"} made offline…
+              </strong>{" "}
+              New invoices can be saved once they are in.{" "}
+            </>
+          )}
+          <a href="/offline?tab=bills" className="font-semibold underline underline-offset-2">
+            See bills made offline
+          </a>
+        </span>
+      </div>
+    )
+  }
+
   if (status === "online" && !showBackOnline) return null
 
   if (status === "online") {
@@ -97,7 +131,7 @@ export function ConnectionBanner() {
             <a href="/offline" className="font-semibold underline underline-offset-2">
               Open the offline counter
             </a>{" "}
-            to look up stock, parties and rates.
+            to keep billing and to look up stock, parties and rates.
           </>
         ) : null}
       </span>

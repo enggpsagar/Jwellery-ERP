@@ -10,10 +10,20 @@
  * - `snapshot:<storeId>` — the local copy from /api/offline/snapshot.
  *   Deleted at sign-out, when the key is refused, and when the PC is removed.
  * - `last-store` — which store the offline counter opens.
+ * - `queue:<storeId>` — bills made offline, not yet saved on the server
+ *   (phase 3), oldest first. NEVER deleted at sign-out or when the PC is
+ *   removed: each is a bill a customer was handed. Only sending (or the
+ *   user discarding one) removes a bill.
+ * - `sent:<storeId>` — bills sent in the last 7 days, for the "made offline"
+ *   list (number changes and printed-vs-saved differences to look at).
+ * - `checkin:<storeId>` — the last successful check-in: when, and where the
+ *   invoice series stood (lib/offline/offline-sync.ts).
  *
  * Nothing here is ever sent anywhere except the device key, back to our own
  * server, as the X-Offline-Device header.
  */
+
+import type { InvoiceNumbering } from "@/lib/billing/invoice-number"
 
 const DB_NAME = "rl-offline"
 const DB_VERSION = 1
@@ -45,6 +55,79 @@ export type OfflineSnapshot = {
     customers: Array<{ id: string; name: string; phone: string | null; customerCode: string | null; state: string | null }>
     stockItems: Array<Record<string, unknown> & { id: string; stockCode: string; productName: string; quantity: number }>
   }
+  // Phase 3 (absent in a copy saved before it).
+  printSettings?: Record<string, unknown> & { invoiceTemplate?: string; printLayout?: string }
+  weightSettings?: Record<string, unknown>
+  numbering?: InvoiceNumbering
+  metalPurities?: Record<string, Array<Record<string, unknown>>>
+  printCustomers?: Array<{
+    id: string
+    name: string
+    phone: string | null
+    gstin: string | null
+    panNumber: string | null
+    registrationId: string | null
+    addressLine1: string | null
+    addressLine2: string | null
+    city: string | null
+    state: string | null
+    pincode: string | null
+  }>
+}
+
+export type OfflineWalkIn = { id: string; name: string; phone: string | null }
+
+/** What the form showed when the bill was saved — what was printed. */
+export type OfflineInvoiceSummary = {
+  subtotal: number
+  makingCharges: number
+  stoneCharges: number
+  discount: number
+  taxAmount: number
+  roundOffAmount: number
+  totalAmount: number
+  paidAmount: number
+  balanceAmount: number
+  lineTotals: number[]
+}
+
+export type OfflineBill = {
+  clientId: string
+  invoiceNumber: string
+  /** Numbers it had before a renumbering (oldest first). */
+  previousNumbers: string[]
+  needsReprint: boolean
+  createdAt: string
+  userId: string
+  customerName: string
+  /** The form's fields, sent to createInvoice as they are. */
+  fields: Record<string, string>
+  walkIn: OfflineWalkIn | null
+  summary: OfflineInvoiceSummary
+  /** REFUSED: the server's checks said no (`problem`) — edit or discard it. */
+  status: "WAITING" | "REFUSED"
+  problem: string | null
+}
+
+export type SentBill = {
+  clientId: string
+  invoiceId: string
+  invoiceNumber: string
+  previousNumbers: string[]
+  needsReprint: boolean
+  customerName: string
+  printedTotal: number
+  savedTotal: number | null
+  createdAt: string
+  sentAt: string
+}
+
+export type CheckInRecord = {
+  /** This PC's clock at the last successful check-in. */
+  at: number
+  numbering: InvoiceNumbering
+  /** The Store Owner released the hold while the PC was away. */
+  released: boolean
 }
 
 function openDb(): Promise<IDBDatabase> {
@@ -109,6 +192,43 @@ export const saveSnapshot = (snapshot: OfflineSnapshot) => put(`snapshot:${snaps
 
 export const getLastStoreId = () => get<string>("last-store")
 export const saveLastStoreId = (storeId: string) => put("last-store", storeId)
+
+export const getQueue = async (storeId: string) => (await get<OfflineBill[]>(`queue:${storeId}`)) ?? []
+export const saveQueue = (storeId: string, bills: OfflineBill[]) => put(`queue:${storeId}`, bills)
+export const getSent = async (storeId: string) => (await get<SentBill[]>(`sent:${storeId}`)) ?? []
+export const saveSent = (storeId: string, bills: SentBill[]) =>
+  put(
+    `sent:${storeId}`,
+    bills.filter((bill) => Date.now() - new Date(bill.sentAt).getTime() < 7 * 24 * 60 * 60 * 1000).slice(-500),
+  )
+export const getCheckIn = (storeId: string) => get<CheckInRecord>(`checkin:${storeId}`)
+export const saveCheckIn = (storeId: string, record: CheckInRecord) => put(`checkin:${storeId}`, record)
+
+/** Stores that still have bills made offline waiting on this PC. */
+export async function storesWithQueuedBills(): Promise<string[]> {
+  try {
+    const keys = (await withStore<IDBValidKey[]>("readonly", (store) => store.getAllKeys())) ?? []
+    const stores: string[] = []
+    for (const key of keys) {
+      if (typeof key !== "string" || !key.startsWith("queue:")) continue
+      const storeId = key.slice("queue:".length)
+      if ((await getQueue(storeId)).length) stores.push(storeId)
+    }
+    return stores
+  } catch {
+    return []
+  }
+}
+
+/**
+ * One writer at a time for a store's queue — every tab of the app, and the
+ * sync, go through this (Web Locks where the browser has them).
+ */
+export async function withQueueLock<T>(storeId: string, run: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator !== "undefined" ? (navigator as Navigator & { locks?: LockManager }).locks : undefined
+  if (!locks) return run()
+  return locks.request(`rl-offline-queue:${storeId}`, run) as Promise<T>
+}
 
 /** This PC stops being the main billing PC for the store (removed, or refused). */
 export async function forgetDevice(storeId: string) {

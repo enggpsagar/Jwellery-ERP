@@ -30,6 +30,7 @@ import { lockedStockPieceRows } from "@/lib/inventory/stock-piece-rows";
 import type { PieceComponentPayload } from "@/lib/piece-components";
 import { computeRoundOff } from "@/lib/round-off";
 import { requireStoreScope, getStoreIdForRead } from "@/lib/store-context";
+import { offlineHoldMessage } from "@/lib/offline/hold.server";
 import { actionErrorMessage } from "@/lib/action-error";
 import {
   getLocationScope,
@@ -1080,6 +1081,8 @@ export async function createKachaInvoice(
     // computed from `items`, not only from its later use (customer lookup,
     // location resolution, etc).
     const storeId = await requireStoreScope();
+    const offlineHeld = await offlineHoldMessage(storeId, "estimate");
+    if (offlineHeld) return { success: false, message: offlineHeld };
     const fineOf = await getFineWeightResolver(storeId);
 
     // Captured directly off the freshly-parsed items — a Kacha line's
@@ -1414,6 +1417,8 @@ export async function convertKachaToPakka(
 ): Promise<KachaInvoiceFormState> {
   try {
     const storeId = await requireStoreScope();
+    const offlineHeld = await offlineHoldMessage(storeId, "invoice");
+    if (offlineHeld) return { success: false, message: offlineHeld };
 
     const kachaInvoice = await prisma.kachaInvoice.findFirst({
       where: { id: kachaInvoiceId, storeId },

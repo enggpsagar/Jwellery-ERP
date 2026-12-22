@@ -32,8 +32,11 @@ const POLL_MS = 2000
 export function ScanToAddPanel({
   onScanned,
   onAddManualItem,
+  cameraOnly = false,
   className,
 }: {
+  /** Offline counter: no phone route (it needs the server). */
+  cameraOnly?: boolean
   /** Extra classes for the outer card — e.g. h-full when it sits beside
    * the Customer Exchange card on New Invoice. */
   className?: string
@@ -193,7 +196,7 @@ export function ScanToAddPanel({
               Use this camera
             </Button>
 
-            <Button
+            {cameraOnly ? null : <Button
               type="button"
               onClick={start}
               disabled={starting}
@@ -205,7 +208,7 @@ export function ScanToAddPanel({
                 <ScanLine className="mr-1.5 size-4" />
               )}
               {starting ? "Starting..." : "Scan with phone"}
-            </Button>
+            </Button>}
           </div>
         </div>
 

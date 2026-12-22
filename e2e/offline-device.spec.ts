@@ -87,7 +87,9 @@ test("the owner sets up the main billing PC, which opens the offline counter wit
   await expect(page.getByRole("heading", { name: /Offline counter/ })).toBeVisible()
   await expect(page.getByText("Main billing PC “E2E Counter”")).toBeVisible()
 
-  // A scanner types the stock code and Enter.
+  // The counter opens on New bill; a scanner on the Stock tab types the
+  // stock code and Enter.
+  await page.getByRole("tab", { name: /Stock/ }).click()
   const search = page.getByLabel("Scan a tag or search stock")
   await search.fill(piece.stockCode)
   await search.press("Enter")

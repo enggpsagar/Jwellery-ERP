@@ -169,13 +169,16 @@ export function InvoicePrintThermal({ invoice, settings, exchange }: InvoicePrin
           this invoice). pixelated keeps its modules crisp when the small
           generated PNG is scaled up to 24mm on a thermal printer. */}
       <div className="flex items-start gap-2 border-t border-dashed border-slate-500 pt-1.5">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={invoice.qrDataUrl}
-          alt={`QR code for invoice ${invoice.invoiceNumber}`}
-          className="h-[24mm] w-[24mm] shrink-0"
-          style={{ imageRendering: "pixelated" }}
-        />
+        {/* No QR on a bill printed offline (no saved invoice to scan to yet). */}
+        {invoice.qrDataUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={invoice.qrDataUrl}
+            alt={`QR code for invoice ${invoice.invoiceNumber}`}
+            className="h-[24mm] w-[24mm] shrink-0"
+            style={{ imageRendering: "pixelated" }}
+          />
+        ) : null}
         <div className="min-w-0 flex-1 space-y-0.5 text-[10px]">
           <p className="font-bold">Invoice {invoice.invoiceNumber}</p>
           <p>Date: {formatShortDate(invoice.invoiceDate)}</p>

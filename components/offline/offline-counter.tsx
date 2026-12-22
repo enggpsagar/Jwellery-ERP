@@ -1,10 +1,29 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
-import { Gem, Search, Users, WifiOff, Wifi, TrendingUp, AlertTriangle } from "lucide-react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { Gem, Search, Users, WifiOff, Wifi, TrendingUp, AlertTriangle, Receipt, ListChecks } from "lucide-react"
 
 import { useConnectionStatus } from "@/lib/offline/connection"
-import { getDeviceKey, getLastStoreId, getSnapshot, type OfflineSnapshot } from "@/lib/offline/offline-store"
+import {
+  getDeviceKey,
+  getLastStoreId,
+  getQueue,
+  getSent,
+  getSnapshot,
+  storesWithQueuedBills,
+  type OfflineBill,
+  type OfflineSnapshot,
+  type SentBill,
+} from "@/lib/offline/offline-store"
+import { offlineBillingBlock } from "@/lib/offline/offline-invoice"
+import { syncQueue } from "@/lib/offline/offline-sync"
+import { useMainPcHeartbeat } from "@/components/offline/use-main-pc-heartbeat"
+import {
+  OfflineBillsList,
+  OfflineNewBill,
+  OfflinePrintView,
+  clearReprintFlag,
+} from "@/components/offline/offline-billing"
 import { stockSaleRate } from "@/lib/inventory/stock-pick-rates"
 import { stockIdFromScan } from "@/components/shared/webcam-qr-scanner"
 import { Button } from "@/components/ui/button"
@@ -14,7 +33,7 @@ import { Input } from "@/components/ui/input"
 const STALE_AFTER_MS = 24 * 60 * 60 * 1000
 const MAX_ROWS = 50
 
-type Tab = "stock" | "parties" | "rates"
+type Tab = "bill" | "bills" | "stock" | "parties" | "rates"
 
 type StockRow = OfflineSnapshot["invoice"]["stockItems"][number] & {
   productCode?: string | null
@@ -55,14 +74,70 @@ function making(row: StockRow) {
 }
 
 /**
- * Look-up only (phase 2): stock by scan or search, parties, today's rates —
- * from the main billing PC's local copy. Billing offline arrives in phase 3.
+ * The main billing PC's offline counter: billing offline (phase 3) with the
+ * normal invoice form, the bills made offline and their sending, and
+ * look-ups — stock by scan or search, parties, today's rates — all from the
+ * PC's local copy.
  */
 export function OfflineCounter() {
   const status = useConnectionStatus()
   const [loading, setLoading] = useState(true)
   const [snapshot, setSnapshot] = useState<OfflineSnapshot | null>(null)
-  const [tab, setTab] = useState<Tab>("stock")
+  const [storeId, setStoreId] = useState<string | null>(null)
+  const [tab, setTab] = useState<Tab>("bill")
+  const [queue, setQueue] = useState<OfflineBill[]>([])
+  const [sent, setSent] = useState<SentBill[]>([])
+  const [block, setBlock] = useState<string | null>("…")
+  const [printing, setPrinting] = useState<OfflineBill | null>(null)
+  const [syncMessage, setSyncMessage] = useState<string | null>(null)
+  const [orphanQueues, setOrphanQueues] = useState(0)
+  const heartbeat = useMainPcHeartbeat(storeId, Boolean(snapshot))
+
+  const reloadBills = useCallback(async () => {
+    if (!storeId) return
+    const [nextQueue, nextSent, nextBlock] = await Promise.all([
+      getQueue(storeId),
+      getSent(storeId),
+      offlineBillingBlock(storeId),
+    ])
+    setQueue(nextQueue)
+    setSent(nextSent)
+    setBlock(nextBlock)
+  }, [storeId])
+
+  // Re-read after every check-in / send, and every few seconds for the
+  // "wait before the first offline bill" countdown.
+  useEffect(() => {
+    void reloadBills()
+  }, [reloadBills, heartbeat.lastCheckInAt, heartbeat.pending, heartbeat.sending])
+  useEffect(() => {
+    const timer = window.setInterval(() => void reloadBills(), 5000)
+    return () => window.clearInterval(timer)
+  }, [reloadBills])
+  useEffect(() => {
+    const stopped = heartbeat.lastSync?.stopped
+    if (heartbeat.lastSync) {
+      setSyncMessage(
+        stopped && stopped.reason !== "OFFLINE"
+          ? stopped.message
+          : heartbeat.lastSync.sent
+            ? `${heartbeat.lastSync.sent} bill${heartbeat.lastSync.sent === 1 ? "" : "s"} sent.${heartbeat.lastSync.renumbered ? " Some numbers changed — reprint those bills." : ""}`
+            : null,
+      )
+    }
+  }, [heartbeat.lastSync])
+
+  const sendNow = async () => {
+    if (!storeId) return
+    const result = await syncQueue(storeId)
+    setSyncMessage(
+      result.stopped
+        ? result.stopped.message
+        : `${result.sent} bill${result.sent === 1 ? "" : "s"} sent.${result.renumbered ? " Some numbers changed — reprint those bills." : ""}`,
+    )
+    await heartbeat.pulse()
+    await reloadBills()
+  }
   const [query, setQuery] = useState("")
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -70,11 +145,18 @@ export function OfflineCounter() {
   useEffect(() => {
     let cancelled = false
     ;(async () => {
-      const storeId = await getLastStoreId()
-      const key = storeId ? await getDeviceKey(storeId) : null
-      const copy = storeId && key ? await getSnapshot(storeId) : null
+      const lastStore = await getLastStoreId()
+      const key = lastStore ? await getDeviceKey(lastStore) : null
+      const copy = lastStore && key ? await getSnapshot(lastStore) : null
+      const waitingStores = copy ? [] : await storesWithQueuedBills()
+      let waiting = 0
+      for (const id of waitingStores) waiting += (await getQueue(id)).length
+      const asked = new URLSearchParams(window.location.search).get("tab")
       if (!cancelled) {
         setSnapshot(copy)
+        setStoreId(copy ? lastStore : null)
+        setOrphanQueues(waiting)
+        if (asked === "bills" || asked === "stock" || asked === "parties" || asked === "rates") setTab(asked)
         setLoading(false)
       }
     })()
@@ -149,6 +231,26 @@ export function OfflineCounter() {
     return <main className="p-6 text-sm text-muted-foreground">Opening the offline counter…</main>
   }
 
+  if (!snapshot && orphanQueues > 0) {
+    return (
+      <main className="mx-auto flex min-h-screen max-w-lg flex-col items-center justify-center gap-4 p-6 text-center">
+        <div className="flex size-12 items-center justify-center rounded-full bg-amber-100">
+          <AlertTriangle className="size-6 text-amber-700" aria-hidden="true" />
+        </div>
+        <h1 className="text-xl font-semibold">{orphanQueues} bill{orphanQueues === 1 ? "" : "s"} made offline still on this PC</h1>
+        <p className="text-sm text-muted-foreground">
+          They are kept safely here. Sign in on this PC, with the internet on, and they are sent to your books
+          automatically.
+        </p>
+        {status === "online" ? (
+          <Button asChild>
+            <a href="/login">Sign in</a>
+          </Button>
+        ) : null}
+      </main>
+    )
+  }
+
   if (!snapshot) {
     return (
       <main className="mx-auto flex min-h-screen max-w-lg flex-col items-center justify-center gap-4 p-6 text-center">
@@ -178,7 +280,7 @@ export function OfflineCounter() {
 
   return (
     <main className="mx-auto w-full max-w-6xl space-y-4 p-4 sm:p-6">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <header className="flex flex-col gap-3 print:hidden sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1 className="text-xl font-semibold">{snapshot.storeName} · Offline counter</h1>
           <p className="text-sm text-muted-foreground">
@@ -203,14 +305,19 @@ export function OfflineCounter() {
         </div>
       </header>
 
-      <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
-        Look-up only for now: stock, parties and today&apos;s rates as they were at{" "}
-        {formatWhen(snapshot.generatedAt)}. Bills can&apos;t be saved offline yet — note the sale and
-        enter it once the connection is back.
-      </p>
+      {printing && storeId ? (
+        <OfflinePrintView
+          bill={printing}
+          snapshot={snapshot}
+          onPrinted={() => void clearReprintFlag(storeId, printing.clientId).then(reloadBills)}
+          onDone={() => setPrinting(null)}
+        />
+      ) : null}
+
+      <div className={printing ? "hidden" : "space-y-4"}>
 
       {stale ? (
-        <p role="alert" className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+        <p role="alert" className="flex items-start gap-2 rounded-md border print:hidden border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           This copy is more than a day old — rates and stock may have changed since.
         </p>
@@ -219,6 +326,8 @@ export function OfflineCounter() {
       <div role="tablist" aria-label="Offline counter" className="flex flex-wrap gap-1 border-b">
         {(
           [
+            ["bill", "New bill", Receipt, null],
+            ["bills", "Bills made offline", ListChecks, queue.length],
             ["stock", "Stock", Gem, stock.length],
             ["parties", "Parties", Users, parties.length],
             ["rates", "Today's rates", TrendingUp, null],
@@ -247,7 +356,34 @@ export function OfflineCounter() {
         ))}
       </div>
 
-      {tab !== "rates" ? (
+      {tab === "bill" && storeId ? (
+        <OfflineNewBill
+          snapshot={snapshot}
+          queue={queue}
+          block={block}
+          online={status === "online"}
+          onSaved={(bill) => {
+            void reloadBills()
+            setPrinting(bill)
+          }}
+        />
+      ) : null}
+
+      {tab === "bills" && storeId ? (
+        <OfflineBillsList
+          storeId={storeId}
+          queue={queue}
+          sent={sent}
+          online={status === "online"}
+          sending={heartbeat.sending}
+          lastMessage={syncMessage}
+          onPrint={(bill) => setPrinting(bill)}
+          onSendNow={() => void sendNow()}
+          onChanged={() => void reloadBills()}
+        />
+      ) : null}
+
+      {tab === "stock" || tab === "parties" ? (
         <div className="relative max-w-xl">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input
@@ -396,6 +532,7 @@ export function OfflineCounter() {
           ) : null}
         </div>
       ) : null}
+      </div>
     </main>
   )
 }

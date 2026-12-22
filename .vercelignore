@@ -1,0 +1,14 @@
+# Files a CLI deploy (`vercel deploy`) must never upload. Vercel's built-in
+# ignore list skips .env.local and .env.*.local but NOT a plain .env — and
+# this repo's .env points at the shared Neon production database.
+# Production env vars come from the Vercel project settings, never from here.
+.env
+.env.*
+.env*
+
+# Local test output and editor / agent folders — not needed to build.
+test-results/
+playwright-report/
+.claude/
+.DS_Store
+tsconfig.tsbuildinfo

@@ -47,6 +47,7 @@ No real secrets are used, and nothing talks to the shared Neon database —
 | `store-admin-scope.spec.ts` | Store data export has every table, Force Delete Store removes a seeded store, Users export CSV of selected rows, location-restricted staff can't see other locations' credit notes / draft orders |
 | `tag-fields-dnd.spec.ts` | QR tag fields reordered, added and removed by drag and drop |
 | `stock-sheet.spec.ts` / `product-sheet-multi.spec.ts` / `finish-io.spec.ts` | Stock and Product import/export: every field, multi-metal pieces, Finish |
+| `supplier-sheet.spec.ts` | Supplier sheet import: any layout (title / totals rows), columns guessed, fixed by hand and remembered per supplier, a bad row blocks everything, new designs listed then created, opening stock (no bill) then a purchase bill with 3% GST; CSV, no supplier, "Gold 22K" in one cell, per-piece weights, unregistered supplier's bill without GST |
 | `sheet-features.spec.ts` | Style off → no Style column in product/stock templates and exports, old files still import; E-way Bill / E-Invoice off → no such invoice export columns |
 | `stock-pick-multi-part.spec.ts` | Picking a gold + silver + diamond (12 pcs) + ruby piece on Invoice / Estimate / Quotation opens every metal and stone with rates and pcs, and the invoice saves all four rows |
 | `stone-piece-details.spec.ts` | Hand-typed stone pcs / clarity / certificate saved on an Estimate, kept on conversion to Invoice and printed; Add Stock of a multi-part Product writes its rows |

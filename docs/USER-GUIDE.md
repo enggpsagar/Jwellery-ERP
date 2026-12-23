@@ -216,6 +216,33 @@ Phone is optional. Parties can be imported from Excel and archived.
 > opening stock with no real supplier, record it as a purchase too. Older pieces that were
 > added without a purchase have a **Convert to purchase** button on their stock page.
 
+#### A supplier's own stock list (Stock → Supplier sheet)
+
+When a supplier sends a long list in their own Excel or CSV layout, you don't need to copy
+it into our template. Open **Stock → Supplier sheet** (also **Purchases → Import supplier
+sheet**):
+
+1. Pick the **supplier** (or *No supplier — stock we already own*) and choose the file.
+   Title rows at the top and a *Total* row at the bottom are skipped.
+2. **Match the columns.** The app guesses from the column names (*Gr.Wt*, *Net Wt*, *Kt*,
+   *Pcs*, *MC/g*, *Amount* …) and shows the first value of each. Change any that are wrong.
+   Next time the same supplier's sheet opens with your matches already in place. Say
+   whether a row's weights are **the total for the row** or **for each piece**.
+3. **How to add it:**
+   - **Opening stock — already owned**: the pieces only. Nothing is owed to the supplier
+     and no purchase bill is made.
+   - **Purchase from this supplier**: one purchase bill with GST (pick the rate on their
+     bill) and the amount owed, on credit — record the payment from the bill.
+   Pick the metal, purity and category to use where a row leaves them blank.
+4. **Check the sheet.** Every row is checked and nothing is saved yet. Rows with a problem
+   are shown in red; **designs that don't exist yet are listed** and are created when you
+   import. A design is found again by the supplier's design no., or by the same name,
+   metal and purity.
+5. Import. Like every import it's **all or nothing** — fix the sheet until every row is
+   clean.
+
+A purchase bill takes up to 200 rows; opening stock up to 2,000 at a time.
+
 Adding a product:
 
 1. Choose **Metal** or **Stone**.

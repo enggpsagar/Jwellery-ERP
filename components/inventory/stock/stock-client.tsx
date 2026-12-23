@@ -3,7 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { Camera, Plus } from "lucide-react"
+import { Camera, FileSpreadsheet, Plus } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { PageBackHeader } from "@/components/shared/page-back-header"
@@ -91,6 +91,14 @@ export function StockClient({ stockItems, pagination, totals, metals, categoryFi
           </Button>
 
           <StockImportDialog />
+
+          {/* Any supplier's own Excel layout — columns matched, not our template. */}
+          <Link href="/inventory/stock/supplier-sheet">
+            <Button type="button" variant="outline">
+              <FileSpreadsheet className="mr-2 h-4 w-4" />
+              Supplier sheet
+            </Button>
+          </Link>
 
           <Link href={addStockHref}>
             <Button>

@@ -97,6 +97,7 @@ model Store {
   businessSettings     BusinessSettings?
   stockCodeCounter     StockCodeCounter?
   offlineBillingDevices OfflineBillingDevice[]
+  supplierSheetMappings SupplierSheetMapping[]
   reportSettings       ReportSettings?
   branding             StoreBranding?
   inviteTokens         InviteToken[]
@@ -2243,6 +2244,24 @@ model OfflineBillingDevice {
   revokedById      String?
 
   @@index([storeId, revokedAt])
+}
+
+/// Supplier-sheet stock import (lib/inventory/supplier-sheet.ts): how one
+/// supplier's sheet's columns map to our fields, remembered for their next
+/// sheet. partyKey = the supplier's Customer id, or "" for "no supplier".
+model SupplierSheetMapping {
+  id        String   @id @default(cuid())
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  partyKey  String
+  /// { fieldKey: header text as it appears in the sheet }
+  mapping   Json
+  /// { weightsPer: "ROW" | "PIECE" }
+  options   Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([storeId, partyKey])
 }
 
 model StockCodeCounter {

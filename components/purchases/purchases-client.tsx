@@ -115,6 +115,10 @@ export function PurchasesClient({ purchases, groups, view, locations, pagination
         {/* All stock comes in on a purchase bill (New Purchase: existing
             product or "+ New product"), so there's no separate Add Stock. */}
         <div className="flex flex-wrap items-center gap-2">
+          {/* A supplier's whole list at once (any layout) as one bill. */}
+          <Button asChild variant="outline">
+            <Link href="/inventory/stock/supplier-sheet">Import supplier sheet</Link>
+          </Button>
           <Button asChild>
             <Link href="/purchases/new">New Purchase</Link>
           </Button>

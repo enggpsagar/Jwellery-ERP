@@ -20,6 +20,10 @@ test("owner opens the User Guide from the account menu", async ({ page }) => {
   await expect(page.getByRole("columnheader", { name: "Already set up for you" })).toBeVisible()
   await expect(page.locator("li li", { hasText: "Small Local Jeweler (Composition)" })).toBeVisible()
   await expect(page.locator("main").first()).not.toContainText("**")
+  // The offline billing section is listed and its table renders.
+  await page.getByRole("link", { name: "6. Working without internet" }).click()
+  await expect(page).toHaveURL(/#6-working-without-internet$/)
+  await expect(page.getByRole("columnheader", { name: "Needs the internet" })).toBeVisible()
   expect(crashes).toEqual([])
 })
 

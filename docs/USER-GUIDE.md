@@ -3,7 +3,7 @@
 A plain-language guide to running your business on Swarna Suite. Written for the
 **Store Owner (Admin)** — the person who sets the store up and manages the team.
 
-_Last updated: 21 December 2026._
+_Last updated: 23 December 2026._
 
 ---
 
@@ -457,7 +457,69 @@ arrow buttons do the same on a phone.
 
 ---
 
-## 6. Search, notifications and help
+## 6. Working without internet
+
+### If the connection drops while you're typing
+
+A bar at the top says **No internet connection**. Nothing you've typed is lost:
+
+- Saving while offline keeps the whole form and saves nothing, so you can save once the
+  bar says **Back online**.
+- A new invoice, estimate or quotation is also kept on the device as you type. If the page
+  closes, the next visit offers **Restore it** or **Discard**.
+- If a save was sent but no answer came back, you're told it *may* have been saved. Check
+  the list before saving again, so nothing is saved twice.
+
+### Offline billing on the main billing PC
+
+One PC in the shop can keep **billing with no internet at all**. Only that PC can, so the
+invoice numbers never clash.
+
+**Set it up once:** on the counter PC, with the internet on, the Store Owner (or the Super
+Admin, if you've given them your Collaboration Code) opens **Settings → Offline billing**,
+names the PC and clicks **Make this PC the main billing PC**. After that, keep it signed in
+and online during the day; it keeps a fresh copy of your stock, parties and rates. You can
+also install the app from the browser's install icon so it opens like a normal program.
+
+**When the internet goes down**, the main PC shows the **Offline counter** (any page opens
+it):
+
+1. Wait about **2 minutes** after the connection drops before the first bill.
+2. **New bill** → choose the party, or **Create new** for a walk-in customer (name and
+   mobile number).
+3. Scan or search the pieces from stock.
+4. **Create Invoice**, then **Print**. The bill gets the next number in your series.
+
+| Works offline | Needs the internet |
+|---|---|
+| Tax invoices for pieces already in stock | New line items |
+| Existing parties and walk-in customers | Offers and gift vouchers |
+| Printing the invoice | Store credit and old-gold exchange |
+| Looking up stock, parties and today's rates | Replacing an invoice, estimates, quotations |
+
+Up to **1 day** or **200 bills** offline; after that, connect to send the bills first.
+
+**Other devices** can't make invoices, estimates or quotations while the main PC is
+offline. They show a message saying so. This keeps the numbers in order.
+
+**When the internet is back**, the bills are sent automatically, in order. Check them
+under **Offline counter → Bills made offline**:
+
+- **Nothing waiting** — every bill is in your books, and the other devices can bill again.
+- **Number changed — reprint** — another device used that number meanwhile. The bill was
+  saved with the next number; reprint it and give the customer the new copy.
+- **Refused** — for example, the piece had been sold elsewhere. The bills after it wait.
+  Fix the cause and choose **Try again**, or **Discard** it and make the sale in the app.
+
+**If the other devices stay blocked**, the main PC was probably switched off while offline.
+Switch it on with the internet so its bills go through. If it can't be used, the Store
+Owner can choose **Settings → Offline billing → Let other devices bill now**. Only do this
+when you're sure the main PC has no bills waiting, otherwise those bills get new numbers
+and need a reprint. The block also lifts on its own after a day.
+
+---
+
+## 7. Search, notifications and help
 
 - **Open any record from its list** — click the first column (number, code or name) on any
   list to see the record in a pop-up without leaving the list.
@@ -476,7 +538,7 @@ data, share your **Collaboration Code** with them; you are notified when they as
 
 ---
 
-## 7. Emails the system sends
+## 8. Emails the system sends
 
 | Trigger | Goes to |
 |---|---|
@@ -495,7 +557,7 @@ misconfigured you are told, but the record you just saved is never lost.
 
 ---
 
-## 8. Good habits
+## 9. Good habits
 
 - **Complete Settings before your team starts.** Business name, numbering and GST rates
   are printed on every document.
@@ -506,3 +568,5 @@ misconfigured you are told, but the record you just saved is never lost.
   Artisan → Stock carry the details across and keep the trail linked.
 - **Tag stock as it arrives** so it can be scanned and sold at the counter.
 - **Reconcile artisan jobs on return,** while the wastage figure is still fresh.
+- **On the main billing PC, sign out at closing time while online,** and never clear its
+  browsing data or bill from a private window — bills made offline wait there until sent.
